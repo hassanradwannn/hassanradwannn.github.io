@@ -11,8 +11,8 @@ order: 2
 published: true
 takeaway: "Test the driverless stack before track day."
 links:
-  - label: "Team simulator source"
-    url: "https://github.com/ebrahimabdelghfar/Carla_ASU_Bridge"
+  - label: "Project repository"
+    url: "https://github.com/asurt-fsai/Simulation-27"
   - label: "Related driver work"
     url: "https://github.com/hassanradwannn/Mesa-Dozen-Custom-WSL-driver-for-Carla"
 screenshots:
@@ -68,4 +68,4 @@ Change the course, weather or tyre grip, record the sensor streams as ROS bags, 
 
 ## Foundations
 
-The project builds on the team's [CARLA simulator and bridge](https://github.com/ebrahimabdelghfar/Carla_ASU_Bridge), credited to Ebrahim Abdelghfar, alongside CARLA and ROS 2. My [Mesa / Dozen driver work](https://github.com/hassanradwannn/Mesa-Dozen-Custom-WSL-driver-for-Carla) is a separate graphics-compatibility project.
+The [ASURT CARLA project](https://github.com/asurt-fsai/Simulation-27) brings the team’s simulation work together around CARLA and ROS 2. My [Mesa / Dozen driver work](https://github.com/hassanradwannn/Mesa-Dozen-Custom-WSL-driver-for-Carla) is a separate graphics-compatibility project.

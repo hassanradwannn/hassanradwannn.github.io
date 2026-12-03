@@ -9,6 +9,7 @@
   background: var(--paper);
   font-synthesis: none;
   scroll-padding-top: 2rem;
+  scroll-behavior: smooth;
 }
 * { box-sizing: border-box; }
 body { margin: 0; font-size: 15px; line-height: 1.75; }
@@ -144,14 +145,14 @@ h3 { font-size: 1.2rem; font-weight: 500; }
 @media (max-width: 700px) {
   body { font-size: 14px; }
   .wrap { width: calc(100% - 40px); }
-  .site-header { min-height: 80px; flex-wrap: wrap; gap: 0 1rem; }
+  .site-header { min-height: 80px; height: 80px; position: relative; flex-wrap: nowrap; gap: 0 1rem; }
   .wordmark { font-size: .625rem; }
   .desktop-nav { display: none; }
   .mobile-menu { display: block; margin-left: auto; }
-  .mobile-menu summary { min-height: 44px; display: flex; align-items: center; gap: .5rem; cursor: pointer; font-size: .8125rem; text-decoration: underline; text-underline-offset: .25em; }
+  .mobile-menu summary { min-height: 44px; min-width: 64px; justify-content: center; display: flex; align-items: center; gap: .5rem; cursor: pointer; font-size: .8125rem; text-decoration: underline; text-underline-offset: .25em; }
   .mobile-menu summary::after { content: '+'; font-size: 1.2rem; }
   .mobile-menu[open] summary::after { content: '−'; }
-  .mobile-menu nav { display: grid; padding-bottom: 12px; }
+  .mobile-menu nav { position: absolute; left: 0; right: 0; top: 100%; z-index: 20; display: grid; gap: 4px; padding: 12px; border: 2px solid var(--ink); background: var(--paper); box-shadow: 4px 4px 0 var(--ink); }
   .mobile-menu:not([open]) nav { display: none; }
   .mobile-menu nav a { display: inline-flex; align-items: center; min-height: 44px; padding: .3rem .75rem; }
   .hero { grid-template-columns: 1fr; padding-block: 36px 46px; gap: 38px; }
@@ -175,7 +176,10 @@ h3 { font-size: 1.2rem; font-weight: 500; }
   .about-inner, .contact { grid-template-columns: 1fr; gap: 26px; }
   .about-band { padding-block: 38px; }
   .about-inner h2 { margin-top: 14px; }
-  .contact { padding-block: 44px; }
+  .contact { padding-block: 40px 48px; gap: 22px; }
+  .contact .actions { display: grid; grid-template-columns: 1fr; gap: 16px; margin-top: 22px; }
+  .contact .actions a { width: 100%; justify-content: center; min-height: 52px; }
+  .contact h2 { font-size: clamp(1.5rem, 7vw, 2rem); line-height: 1.35; }
   .site-footer { flex-wrap: wrap; gap: .5rem; }
   .footer-note { display: none; }
   .page-heading { padding-block: 28px 30px; }

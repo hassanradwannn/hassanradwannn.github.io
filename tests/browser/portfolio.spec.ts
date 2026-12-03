@@ -148,3 +148,72 @@ test('mobile case-study source links have 44px touch targets', async ({ page }) 
     }
   }
 });
+
+test('portfolio actions have square button borders and photos use colour originals', async ({ page }) => {
+  await page.goto('/');
+  for (const link of await page.locator('.project-link, .hero .actions a').all()) {
+    const style = await link.evaluate(el => { const s = getComputedStyle(el); return { border: s.borderTopWidth, radius: s.borderRadius, shadow: s.boxShadow }; });
+    expect(style.border).toBe('1px');
+    expect(style.radius).toBe('0px');
+    expect(style.shadow).not.toBe('none');
+  }
+  for (const route of ['/', '/work/onecode/', '/work/asurt/']) {
+    await page.goto(route);
+    expect(await page.locator('.screenshot img').evaluateAll(images => images.every(image => !image.getAttribute('src')?.includes('-1bit') && getComputedStyle(image).filter === 'none'))).toBe(true);
+    await expect(page.locator('a[href$=".png"], a[download]')).toHaveCount(0);
+  }
+  await page.goto('/work/');
+  await expect(page.locator('main')).not.toContainText('No independent runtime result');
+  await expect(page.locator('.repo-index')).toContainText('Bézier');
+  await expect(page.locator('.repo-index')).toContainText('group food-ordering');
+});
+
+test('Explore my work scrolls through intermediate positions and respects reduced motion', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 960 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/');
+  await page.evaluate(() => {
+    (window as any).__scrollSamples = [];
+    window.addEventListener('scroll', () => (window as any).__scrollSamples.push(window.scrollY));
+  });
+  await page.getByRole('link', { name: 'Explore my work' }).click();
+  await expect.poll(() => page.evaluate(() => Math.abs(document.querySelector('#work')!.getBoundingClientRect().top - 64))).toBeLessThan(3);
+  const samples = await page.evaluate(() => (window as any).__scrollSamples as number[]);
+  expect(new Set(samples).size).toBeGreaterThan(3);
+  expect(samples.some(y => y > 0 && y < samples[samples.length - 1] - 5)).toBe(true);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).scrollBehavior)).toBe('auto');
+});
+
+test('mobile menu leaves header fixed and closes on selection, Escape and outside click', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/');
+  const header = page.locator('.site-header');
+  const logo = page.locator('.wordmark');
+  const beforeHeader = await header.boundingBox();
+  const beforeLogo = await logo.boundingBox();
+  await page.locator('.mobile-menu summary').click();
+  expect((await header.boundingBox())!.height).toBe(beforeHeader!.height);
+  expect((await logo.boundingBox())!.y).toBe(beforeLogo!.y);
+  await page.screenshot({ path: join(evidence, 'mobile-menu-open.png') });
+  const dropdown = await page.locator('.mobile-menu nav').boundingBox();
+  expect(dropdown!.y).toBeGreaterThanOrEqual(beforeHeader!.y + beforeHeader!.height - 3);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.mobile-menu')).not.toHaveAttribute('open');
+  await page.locator('.mobile-menu summary').click();
+  await page.getByRole('navigation', { name: 'Mobile', exact: true }).getByRole('link', { name: 'Contact me' }).click();
+  await expect(page.locator('.mobile-menu')).not.toHaveAttribute('open');
+  const boxes = await page.locator('.contact .actions a').evaluateAll(links => links.map(link => ({ x: link.getBoundingClientRect().x, width: link.getBoundingClientRect().width, height: link.getBoundingClientRect().height })));
+  expect(boxes).toHaveLength(3);
+  expect(new Set(boxes.map(box => box.width)).size).toBe(1);
+  expect(new Set(boxes.map(box => box.x)).size).toBe(1);
+  expect(boxes.every(box => box.height >= 48)).toBe(true);
+  await page.locator('.contact').screenshot({ path: join(evidence, 'mobile-contact.png') });
+  await page.goto('/');
+  await page.locator('.mobile-menu summary').click();
+  await page.mouse.click(5, 400);
+  await expect(page.locator('.mobile-menu')).not.toHaveAttribute('open');
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/favicon-hr.svg');
+});
+
+

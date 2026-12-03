@@ -31,12 +31,13 @@ test('ASURT publishes the exact supplied story and distinguishes preview from ru
   const names = ['01-silverstone-wet-road-preview', '02-silverstone-driving-telemetry', '03-acceleration-course-zed-camera', '04-silverstone-wet-road-runtime'];
   for (const name of names) {
     assert.ok(!html.includes(`href="/images/asurt/${name}.png"`), `no image download link: ${name}`);
-    assert.ok(html.includes(`src="/images/asurt/${name}-1bit.png"`), `actual preview: ${name}`);
+    assert.ok(html.includes(`src="/images/asurt/${name}.png"`), `actual preview: ${name}`);
   }
   assert.equal((html.match(/class="capture-label"/g) || []).length, 4);
   assert.equal((html.match(/RUNTIME CAPTURE/g) || []).length, 3);
   assert.match(html, /DEVELOPMENT PREVIEW/);
-  assert.match(html, /Team simulator source/);
+  assert.match(html, /Project repository/);
+  assert.match(html, /href="https:\/\/github\.com\/asurt-fsai\/Simulation-27"/);
   assert.doesNotMatch(html, /The intended Windows path|Architecture intent|A stronger demonstration would/);
 });
 
@@ -50,7 +51,7 @@ test('OneCode is a published, attributed case study with four ordered demo-data 
   const names = ['01-onecode-workspace', '02-onecode-model-picker', '03-onecode-permissions', '04-onecode-remote'];
   let previous = -1;
   for (const name of names) {
-    const position = html.indexOf(`src="/images/onecode/${name}-1bit.png"`);
+    const position = html.indexOf(`src="/images/onecode/${name}.png"`);
     assert.ok(position > previous, `correct screenshot order: ${name}`);
     previous = position;
     assert.ok(!html.includes(`href="/images/onecode/${name}.png"`));

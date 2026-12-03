@@ -8,7 +8,7 @@ const { screenshot, compact = false } = Astro.props;
 ---
 <figure class:list={['screenshot', { 'screenshot-compact': compact, 'screenshot-portrait': screenshot.height > screenshot.width }]}>
   <div class="screenshot-image">
-    <img src={screenshot.preview} width={screenshot.width} height={screenshot.height} alt={screenshot.alt} loading="lazy" decoding="async" />
+    <img src={screenshot.original} width={screenshot.width} height={screenshot.height} alt={screenshot.alt} loading="lazy" decoding="async" />
   </div>
-  <figcaption><span class="capture-label">{screenshot.label}</span></figcaption>
+  <figcaption><strong>{screenshot.caption}</strong><span class="capture-label">{screenshot.label}</span></figcaption>
 </figure>

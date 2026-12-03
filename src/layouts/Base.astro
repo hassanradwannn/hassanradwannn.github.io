@@ -15,7 +15,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <meta name="theme-color" content="#ffffff" />
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/svg+xml" href="/favicon-hr.svg" />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="en_US" />
     <meta property="og:site_name" content="Hassan Radwan" />
@@ -37,12 +37,21 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="site-header wrap">
       <a class="wordmark" href="/"><span class="monogram">HR</span> <span>HASSAN RADWAN</span></a>
-      <nav class="desktop-nav" aria-label="Main"><a href="/work/">Work</a><a href="/#about">About</a><a href="/#contact">Contact me <span aria-hidden="true">↗</span></a></nav>
+      <nav class="desktop-nav" aria-label="Main"><a href="/work/">Work</a><a href="/work/asurt/">Racing team</a><a href="/#about">About</a><a href="/#contact">Contact me <span aria-hidden="true">↗</span></a></nav>
       <details class="mobile-menu">
         <summary>Menu</summary>
-        <nav aria-label="Mobile"><a href="/work/">Work</a><a href="/#about">About</a><a href="/#contact">Contact me</a></nav>
+        <nav aria-label="Mobile"><a href="/work/">Work</a><a href="/work/asurt/">Racing team</a><a href="/#about">About</a><a href="/#contact">Contact me</a></nav>
       </details>
     </header>
+    <script is:inline>
+      (() => {
+        const menu = document.querySelector('.mobile-menu');
+        if (!menu) return;
+        menu.querySelectorAll('a').forEach(link => link.addEventListener('click', () => { menu.open = false; }));
+        document.addEventListener('click', event => { if (!menu.contains(event.target)) menu.open = false; });
+        document.addEventListener('keydown', event => { if (event.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
+      })();
+    </script>
     <main id="main" tabindex="-1"><slot /></main>
     <footer class="site-footer wrap">
       <span>© Hassan Radwan</span><span class="footer-note">Made of decisions, not decorations.</span><a href="#top">Back to top ↑</a>
