@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 
 const site = 'dist';
+const imageVariants = JSON.parse(readFileSync('src/data/image-variants.json', 'utf8'));
 test('homepage retains the approved Macintosh workstation and current navigation labels', () => {
   const html = readFileSync(join(site, 'index.html'), 'utf8');
   assert.match(html, /hassan \/ workspace/);
@@ -31,11 +32,11 @@ test('ASURT publishes the exact supplied story and distinguishes preview from ru
   const names = ['01-silverstone-wet-road-preview', '02-silverstone-driving-telemetry', '03-acceleration-course-zed-camera', '04-silverstone-wet-road-runtime'];
   for (const name of names) {
     assert.ok(!html.includes(`href="/images/asurt/${name}.png"`), `no image download link: ${name}`);
-    assert.ok(html.includes(`src="/images/asurt/${name}.png"`), `actual preview: ${name}`);
+    assert.ok(html.includes(`src="${imageVariants[`/images/asurt/${name}.png`].src}"`), `optimised colour image: ${name}`);
   }
-  assert.equal((html.match(/class="capture-label"/g) || []).length, 4);
-  assert.equal((html.match(/RUNTIME CAPTURE/g) || []).length, 3);
-  assert.match(html, /DEVELOPMENT PREVIEW/);
+  assert.equal((html.match(/<figcaption>/g) || []).length, 4);
+  assert.doesNotMatch(html, /RUNTIME CAPTURE/);
+  assert.match(html, /Silverstone wet-road development preview/);
   assert.match(html, /Project repository/);
   assert.match(html, /href="https:\/\/github\.com\/asurt-fsai\/Simulation-27"/);
   assert.doesNotMatch(html, /The intended Windows path|Architecture intent|A stronger demonstration would/);
@@ -51,12 +52,13 @@ test('OneCode is a published, attributed case study with four ordered demo-data 
   const names = ['01-onecode-workspace', '02-onecode-model-picker', '03-onecode-permissions', '04-onecode-remote'];
   let previous = -1;
   for (const name of names) {
-    const position = html.indexOf(`src="/images/onecode/${name}.png"`);
+    const position = html.indexOf(`src="${imageVariants[`/images/onecode/${name}.png`].src}"`);
     assert.ok(position > previous, `correct screenshot order: ${name}`);
     previous = position;
     assert.ok(!html.includes(`href="/images/onecode/${name}.png"`));
   }
-  assert.equal((html.match(/OneCode interface with demo data/g) || []).length, 4);
+  assert.equal((html.match(/— demo data\.<\/figcaption>/g) || []).length, 4);
+  assert.doesNotMatch(html, /OneCode interface with demo data/);
   for (const term of ['Windows', 'Linux x64', 'MIT', 'ChatGPT', 'Gemini', 'Claude', 'OpenRouter', 'opt-in', 'MCP', 'skills', 'Parallel', 'steer', 'diffs', 'terminal', 'previews', 'Compact &amp; Resume', 'Tailscale', 'host']) {
     assert.ok(html.includes(term), `substantive workflow coverage: ${term}`);
   }

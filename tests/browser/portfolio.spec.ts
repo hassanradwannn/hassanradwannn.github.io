@@ -216,4 +216,18 @@ test('mobile menu leaves header fixed and closes on selection, Escape and outsid
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/favicon-hr.svg');
 });
 
+test('responsive images use smaller static WebP files and one caption per image', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/work/onecode/');
+  const first = page.locator('.screenshot img').first();
+  await expect(first).toHaveAttribute('loading', 'eager');
+  await expect(first).toHaveAttribute('fetchpriority', 'high');
+  await first.evaluate(async image => { await (image as HTMLImageElement).decode(); });
+  expect(await first.evaluate(image => (image as HTMLImageElement).currentSrc)).toMatch(/-480-[a-f0-9]+\.webp$/);
+  const pictures = await page.locator('.screenshot').evaluateAll(figures => figures.map(figure => ({caption: figure.querySelector('figcaption')!.textContent!, labels: figure.querySelectorAll('.capture-label').length})));
+  expect(pictures).toHaveLength(4);
+  expect(pictures.every(picture => picture.labels === 0 && picture.caption.includes('— demo data.') && !picture.caption.includes('OneCode interface with demo data'))).toBe(true);
+});
+
+
 
