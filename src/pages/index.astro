@@ -1,0 +1,33 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import Workstation from '../components/Workstation.astro';
+import ProjectRow from '../components/ProjectRow.astro';
+const projects = (await getCollection('work', ({ data }) => data.published)).sort((a, b) => a.data.order - b.data.order);
+---
+<Base>
+  <div class="wrap">
+    <section class="hero" aria-labelledby="identity">
+      <div>
+        <p class="eyebrow">PERSONAL ENGINEERING ARCHIVE</p>
+        <h1 id="identity"><span>HASSAN</span><span>RADWAN<span aria-hidden="true" style="display: inline">.</span></span></h1>
+        <p class="hero-intro">Computer Engineering student.<br />Building at the boundary of software and real-world systems.</p>
+        <p class="hero-note">From desktop applications to racing simulation: the work, the constraints, and the decisions in between.</p>
+        <div class="actions"><a class="button" href="#work">Explore my work <span aria-hidden="true">↓</span></a><a class="text-link" href="#contact">Get in touch ↗</a></div>
+      </div>
+      <Workstation />
+    </section>
+    <section id="work" aria-labelledby="selected-work">
+      <div class="section-head"><div><p class="eyebrow">THE WORK / SELECTED FILES</p><h2 id="selected-work">Less showroom. More workshop.</h2></div><p>The work, looked at closely.<br />What it does. How it’s built. The decisions behind it.</p></div>
+      {projects.map(project => <ProjectRow project={project} />)}
+      <a class="archive-link" href="/work/"><span>Open the project archive</span><span aria-hidden="true">[ ALL FILES ↗ ]</span></a>
+    </section>
+  </div>
+  <section class="about-band" id="about" aria-labelledby="about-title">
+    <div class="wrap about-inner"><div><p class="eyebrow">ABOUT_HASSAN</p><h2 id="about-title">The interesting part<br />is where things meet.</h2></div><div class="about-copy"><p>I’m a Computer Engineering student interested in how software connects to the systems around it. That means working through both the application logic and the less tidy integration boundaries.</p><p>I lead simulator development with ASU Racing Team, building a testbed that connects CARLA to our driverless modules. I’m also building OneCode, an open-source workspace that keeps AI-assisted project work inspectable, and contributing to shared desktop applications.</p><ul class="capabilities" aria-label="Areas represented in the work"><li>Developer tools</li><li>Simulation integration</li><li>Racing-team engineering</li></ul></div></div>
+  </section>
+  <section class="contact wrap" id="contact" aria-labelledby="contact-title">
+    <div><p class="eyebrow">NEXT CONNECTION</p><h2 id="contact-title">Something worth<br />building together?</h2></div>
+    <div><p>For engineering projects, technical collaboration, or a conversation about the work, connect with me on GitHub, LinkedIn or X.</p><div class="actions"><a class="button" href="https://www.linkedin.com/in/hassanradwannn/">Connect on LinkedIn <span aria-hidden="true">↗</span></a><a class="text-link" href="https://github.com/hassanradwannn">GitHub ↗</a><a class="text-link" href="https://x.com/hassanradwannn">X ↗</a></div></div>
+  </section>
+</Base>

@@ -1,0 +1,14 @@
+---
+import type { CollectionEntry } from 'astro:content';
+interface Props {
+  screenshot: NonNullable<CollectionEntry<'work'>['data']['screenshots']>[number];
+  compact?: boolean;
+}
+const { screenshot, compact = false } = Astro.props;
+---
+<figure class:list={['screenshot', { 'screenshot-compact': compact, 'screenshot-portrait': screenshot.height > screenshot.width }]}>
+  <div class="screenshot-image">
+    <img src={screenshot.preview} width={screenshot.width} height={screenshot.height} alt={screenshot.alt} loading="lazy" decoding="async" />
+  </div>
+  <figcaption><span class="capture-label">{screenshot.label}</span></figcaption>
+</figure>

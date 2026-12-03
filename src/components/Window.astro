@@ -1,0 +1,8 @@
+---
+interface Props { title: string; class?: string; }
+const { title, class: className = '' } = Astro.props;
+---
+<div class:list={['window', className]}>
+  <div class="titlebar"><span>{title}</span><span class="title-stripes" aria-hidden="true"></span></div>
+  <slot />
+</div>

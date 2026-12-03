@@ -1,0 +1,51 @@
+---
+import '@fontsource/silkscreen/latin-400.css';
+import '@fontsource/ibm-plex-mono/latin-400.css';
+import '@fontsource/ibm-plex-mono/latin-500.css';
+import '../styles/global.css';
+interface Props { title?: string; description?: string; }
+const { title = 'Hassan Radwan — engineering, in practice.', description = 'Computer Engineering student. Simulator development with ASURT, desktop software, and the decisions behind the work.' } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonical} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:site_name" content="Hassan Radwan" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonical} />
+    <meta property="og:image" content="https://hassanradwan.me/social.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Hassan Radwan. Personal engineering archive. Software, simulation, systems." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content="https://hassanradwan.me/social.png" />
+    <title>{title}</title>
+    <script type="application/ld+json" set:html={JSON.stringify({ '@context': 'https://schema.org', '@type': 'Person', name: 'Hassan Radwan', url: 'https://hassanradwan.me', sameAs: ['https://github.com/hassanradwannn', 'https://www.linkedin.com/in/hassanradwannn/', 'https://x.com/hassanradwannn'] })} />
+  </head>
+  <body id="top">
+    <a class="skip-link" href="#main">Skip to content</a>
+    <header class="site-header wrap">
+      <a class="wordmark" href="/"><span class="monogram">HR</span> <span>HASSAN RADWAN</span></a>
+      <nav class="desktop-nav" aria-label="Main"><a href="/work/">Work</a><a href="/#about">About</a><a href="/#contact">Contact me <span aria-hidden="true">↗</span></a></nav>
+      <details class="mobile-menu">
+        <summary>Menu</summary>
+        <nav aria-label="Mobile"><a href="/work/">Work</a><a href="/#about">About</a><a href="/#contact">Contact me</a></nav>
+      </details>
+    </header>
+    <main id="main" tabindex="-1"><slot /></main>
+    <footer class="site-footer wrap">
+      <span>© Hassan Radwan</span><span class="footer-note">Made of decisions, not decorations.</span><a href="#top">Back to top ↑</a>
+    </footer>
+  </body>
+</html>

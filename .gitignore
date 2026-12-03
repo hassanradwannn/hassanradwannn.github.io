@@ -1,0 +1,10 @@
+node_modules/
+.npm-cache/
+dist/
+.astro/
+playwright-report/
+test-results/
+graphify-out/
+.graphify-cache/
+.env
+.env.*

@@ -1,0 +1,44 @@
+---
+import { getCollection, render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import Schematic from '../../components/Schematic.astro';
+import Screenshot from '../../components/Screenshot.astro';
+
+export async function getStaticPaths() {
+  return (await getCollection('work', ({ data }) => data.published)).map(project => ({ params: { slug: project.id }, props: { project } }));
+}
+const { project } = Astro.props;
+const { Content, headings } = await render(project);
+const sections = headings.filter(heading => heading.depth === 2);
+const others = (await getCollection('work', ({ data }) => data.published)).filter(entry => entry.id !== project.id);
+const { data } = project;
+---
+<Base title={`${data.title} — Hassan Radwan`} description={data.summary}>
+  <article class="wrap">
+    <header class="page-heading">
+      <a class="breadcrumb" href="/work/">← All work</a>
+      <p class="eyebrow">CASE FILE {String(data.order).padStart(2, '0')} / {data.category}</p>
+      <h1>{data.title}</h1>
+      <p class="summary">{data.summary}</p>
+      <div class="actions">{data.links.map(link => <a class="button" href={link.url}>{link.label} <span aria-hidden="true">↗</span></a>)}</div>
+    </header>
+    <dl class="case-facts"><div><dt>MY ROLE</dt><dd>{data.role}</dd></div><div><dt>OWNERSHIP</dt><dd>{data.ownership}</dd></div><div><dt>PROJECT</dt><dd>{data.status}</dd></div></dl>
+    <div class="case-grid">
+      <aside class="case-sidebar"><nav aria-label="Case study sections"><p class="eyebrow">IN THIS FILE</p><ol>{sections.map(section => <li><a href={`#${section.slug}`}>{section.text}</a></li>)}{data.screenshots && <li><a href="#screenshots">Screenshots &amp; workflow</a></li>}</ol></nav><p style="margin-top: 24px">{data.technologies.join(' / ')}</p></aside>
+      <div class="case-body">
+        {!data.screenshots && <Schematic kind={project.id} />}
+        <Content />
+        {data.screenshots && <section class="capture-gallery" aria-labelledby="screenshots">
+          <h2 id="screenshots">Screenshots &amp; workflow</h2>
+          
+          {data.screenshots.map(screenshot => <section class="capture-story" aria-labelledby={screenshot.id}>
+            <h3 id={screenshot.id}>{screenshot.title}</h3>
+            <p>{screenshot.description}</p>
+            <Screenshot screenshot={screenshot} />
+          </section>)}
+        </section>}
+      </div>
+    </div>
+    <nav class="case-bottom" aria-label="More work"><a class="text-link" href="/work/">← Project archive</a>{others.slice(0, 1).map(other => <a class="text-link" href={`/work/${other.id}/`}>Next: {other.data.title} →</a>)}</nav>
+  </article>
+</Base>

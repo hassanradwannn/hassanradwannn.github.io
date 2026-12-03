@@ -1,0 +1,16 @@
+---
+interface Props { kind: string; }
+const { kind } = Astro.props;
+const asurt = kind === 'asurt';
+---
+<figure class="schematic">
+  <span class="eyebrow">{asurt ? 'SIMULATION / INTEGRATION BOUNDARY' : 'DESKTOP / APPLICATION STRUCTURE'}</span>
+  <div class="flow">
+    <div class="flow-node"><strong>{asurt ? 'CARLA' : 'JavaFX'}</strong>{asurt ? 'Windows' : 'Interface'}</div>
+    <span class="flow-arrow" aria-hidden="true">↔</span>
+    <div class="flow-node"><strong>{asurt ? 'Bridge' : 'Services'}</strong>{asurt ? 'Client API' : 'Booking logic'}</div>
+    <span class="flow-arrow" aria-hidden="true">↔</span>
+    <div class="flow-node"><strong>{asurt ? 'ROS 2' : 'MySQL'}</strong>{asurt ? 'WSL / Humble' : 'Persistence'}</div>
+  </div>
+  <figcaption>{asurt ? 'Architecture intent. An integration diagram, not a claim of a validated end-to-end run.' : 'Source-level overview of HotelReservationDesktop. Not a screenshot or a runtime trace.'}</figcaption>
+</figure>
