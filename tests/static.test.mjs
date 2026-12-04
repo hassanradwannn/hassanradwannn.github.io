@@ -65,6 +65,11 @@ test('OneCode is a published, attributed case study with four ordered demo-data 
   assert.doesNotMatch(html, /latest release|873 focused tests|48 tests passed/i, 'do not promote release/demo values as evergreen evidence');
 });
 
+test('contact includes the public email as a mailto link', () => {
+  const html = readFileSync(join(site, 'index.html'), 'utf8');
+  assert.match(html, /href="mailto:contact@hassanradwan\.me"/);
+});
+
 test('contact includes the LinkedIn URL verified by the public GitHub social-accounts endpoint', () => {
   const html = readFileSync(join(site, 'index.html'), 'utf8');
   assert.match(html, /href="https:\/\/www\.linkedin\.com\/in\/hassanradwannn\/"/);

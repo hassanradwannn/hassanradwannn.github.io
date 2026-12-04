@@ -204,7 +204,8 @@ test('mobile menu leaves header fixed and closes on selection, Escape and outsid
   await page.getByRole('navigation', { name: 'Mobile', exact: true }).getByRole('link', { name: 'Contact me' }).click();
   await expect(page.locator('.mobile-menu')).not.toHaveAttribute('open');
   const boxes = await page.locator('.contact .actions a').evaluateAll(links => links.map(link => ({ x: link.getBoundingClientRect().x, width: link.getBoundingClientRect().width, height: link.getBoundingClientRect().height })));
-  expect(boxes).toHaveLength(3);
+  expect(boxes).toHaveLength(4);
+  await expect(page.locator('.contact a[href="mailto:contact@hassanradwan.me"]')).toBeVisible();
   expect(new Set(boxes.map(box => box.width)).size).toBe(1);
   expect(new Set(boxes.map(box => box.x)).size).toBe(1);
   expect(boxes.every(box => box.height >= 48)).toBe(true);
