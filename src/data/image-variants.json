@@ -159,5 +159,105 @@
       }
     ],
     "originalBytes": 419500
+  },
+  "/images/hotel/01-guest-home.png": {
+    "src": "/images/hotel/01-guest-home-976-6e5c46eca4.webp",
+    "srcset": "/images/hotel/01-guest-home-480-396cdd5a49.webp 480w, /images/hotel/01-guest-home-800-1399de5a06.webp 800w, /images/hotel/01-guest-home-976-6e5c46eca4.webp 976w",
+    "variants": [
+      {
+        "src": "/images/hotel/01-guest-home-480-396cdd5a49.webp",
+        "width": 480,
+        "bytes": 27264
+      },
+      {
+        "src": "/images/hotel/01-guest-home-800-1399de5a06.webp",
+        "width": 800,
+        "bytes": 60170
+      },
+      {
+        "src": "/images/hotel/01-guest-home-976-6e5c46eca4.webp",
+        "width": 976,
+        "bytes": 39496
+      }
+    ],
+    "originalBytes": 57657
+  },
+  "/images/hotel/02-room-search-results.png": {
+    "src": "/images/hotel/02-room-search-results-1028-c00b87d37e.webp",
+    "srcset": "/images/hotel/02-room-search-results-480-b6b586421b.webp 480w, /images/hotel/02-room-search-results-800-b9b474dce5.webp 800w, /images/hotel/02-room-search-results-1028-c00b87d37e.webp 1028w",
+    "variants": [
+      {
+        "src": "/images/hotel/02-room-search-results-480-b6b586421b.webp",
+        "width": 480,
+        "bytes": 15986
+      },
+      {
+        "src": "/images/hotel/02-room-search-results-800-b9b474dce5.webp",
+        "width": 800,
+        "bytes": 33714
+      },
+      {
+        "src": "/images/hotel/02-room-search-results-1028-c00b87d37e.webp",
+        "width": 1028,
+        "bytes": 27116
+      }
+    ],
+    "originalBytes": 38317
+  },
+  "/images/hotel/03-reservation-cost-summary.png": {
+    "src": "/images/hotel/03-reservation-cost-summary-644-b7e727d791.webp",
+    "srcset": "/images/hotel/03-reservation-cost-summary-480-003944ed8b.webp 480w, /images/hotel/03-reservation-cost-summary-644-b7e727d791.webp 644w",
+    "variants": [
+      {
+        "src": "/images/hotel/03-reservation-cost-summary-480-003944ed8b.webp",
+        "width": 480,
+        "bytes": 30714
+      },
+      {
+        "src": "/images/hotel/03-reservation-cost-summary-644-b7e727d791.webp",
+        "width": 644,
+        "bytes": 24684
+      }
+    ],
+    "originalBytes": 35561
+  },
+  "/images/hotel/04-reservation-details.png": {
+    "src": "/images/hotel/04-reservation-details-612-44b339a384.webp",
+    "srcset": "/images/hotel/04-reservation-details-480-928c8c7aac.webp 480w, /images/hotel/04-reservation-details-612-44b339a384.webp 612w",
+    "variants": [
+      {
+        "src": "/images/hotel/04-reservation-details-480-928c8c7aac.webp",
+        "width": 480,
+        "bytes": 28388
+      },
+      {
+        "src": "/images/hotel/04-reservation-details-612-44b339a384.webp",
+        "width": 612,
+        "bytes": 19084
+      }
+    ],
+    "originalBytes": 28516
+  },
+  "/images/hotel/05-admin-room-inventory.png": {
+    "src": "/images/hotel/05-admin-room-inventory-978-db05c2ad5a.webp",
+    "srcset": "/images/hotel/05-admin-room-inventory-480-653f847b90.webp 480w, /images/hotel/05-admin-room-inventory-800-c8b1d252e4.webp 800w, /images/hotel/05-admin-room-inventory-978-db05c2ad5a.webp 978w",
+    "variants": [
+      {
+        "src": "/images/hotel/05-admin-room-inventory-480-653f847b90.webp",
+        "width": 480,
+        "bytes": 42944
+      },
+      {
+        "src": "/images/hotel/05-admin-room-inventory-800-c8b1d252e4.webp",
+        "width": 800,
+        "bytes": 94388
+      },
+      {
+        "src": "/images/hotel/05-admin-room-inventory-978-db05c2ad5a.webp",
+        "width": 978,
+        "bytes": 90098
+      }
+    ],
+    "originalBytes": 120213
   }
 }

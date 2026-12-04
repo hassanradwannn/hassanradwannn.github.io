@@ -26,7 +26,7 @@ const work = defineCollection({
       caption: z.string(),
       alt: z.string(),
       original: z.string().regex(/^\/images\/[a-z0-9/-]+\.png$/),
-      preview: z.string().regex(/^\/images\/[a-z0-9/-]+-1bit\.png$/),
+      preview: z.string().regex(/^\/images\/[a-z0-9/-]+-1bit\.png$/).optional(),
       width: z.number().int().positive(),
       height: z.number().int().positive(),
     })).optional(),

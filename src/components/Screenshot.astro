@@ -7,7 +7,7 @@ interface Props {
 }
 const { screenshot, compact = false } = Astro.props;
 const image = variants[screenshot.original as keyof typeof variants];
-const priority = screenshot.id === 'workspace' || screenshot.id === 'silverstone-preview';
+const priority = screenshot.id === 'workspace' || screenshot.id === 'silverstone-preview' || screenshot.id === 'guest-home';
 const caption = screenshot.original.includes('/onecode/')
   ? `${screenshot.caption.replace(/\.$/, '')} — demo data.`
   : screenshot.caption;

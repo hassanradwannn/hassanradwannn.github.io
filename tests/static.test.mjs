@@ -75,6 +75,26 @@ test('contact includes the LinkedIn URL verified by the public GitHub social-acc
   assert.match(html, /href="https:\/\/www\.linkedin\.com\/in\/hassanradwannn\/"/);
 });
 
+test('Hotel uses genuine guest home as the thumbnail and leads its five-screen gallery', () => {
+  const guest = imageVariants['/images/hotel/01-guest-home.png'].src;
+  for (const route of ['index.html', 'work/index.html']) {
+    const html = readFileSync(join(site, route), 'utf8');
+    assert.ok(html.includes(`src="${guest}"`));
+  }
+  const html = readFileSync(join(site, 'work/hotel-reservation/index.html'), 'utf8');
+  const names = ['01-guest-home', '02-room-search-results', '03-reservation-cost-summary', '04-reservation-details', '05-admin-room-inventory'];
+  let previous = -1;
+  for (const name of names) {
+    const source = imageVariants[`/images/hotel/${name}.png`].src;
+    const index = html.indexOf(`src="${source}"`);
+    assert.ok(index > previous, `hotel image order: ${name}`);
+    assert.equal(html.split(`src="${source}"`).length - 1, 1, `no duplicate image: ${name}`);
+    previous = index;
+  }
+  assert.ok(html.indexOf(`src="${guest}"`) < html.indexOf('class="case-facts"'));
+  assert.doesNotMatch(html, /class="schematic"|href="[^"]+\.(png|webp)"/);
+});
+
 const pages = ['index.html', 'work/index.html', 'work/asurt/index.html', 'work/hotel-reservation/index.html', 'work/onecode/index.html', '404.html'];
 
 test('every page ships complete static content, canonical metadata and a local social card', () => {
