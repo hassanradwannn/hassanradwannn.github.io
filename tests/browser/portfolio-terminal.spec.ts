@@ -10,6 +10,50 @@ async function launch(page: import('@playwright/test').Page) {
   return desktop;
 }
 
+test('terminal uses an inline prompt with Enter submission and a caret instead of a focus box', async ({ page }) => {
+  const desktop = await launch(page);
+  const input = desktop.getByRole('textbox', { name: 'Terminal command', exact: true });
+  const prompt = desktop.locator('[data-terminal-form]');
+  await expect(prompt.getByRole('button')).toHaveCount(0);
+  await expect(prompt).toHaveCSS('border-top-width', '0px');
+  await expect(prompt.locator('.terminal-caret')).toHaveCount(0);
+  await expect(input).toHaveAttribute('enterkeyhint', 'send');
+  await input.focus();
+  await expect(input).toHaveCSS('border-width', '0px');
+  await expect(input).toHaveCSS('outline-style', 'none');
+  await expect(input).toHaveCSS('box-shadow', 'none');
+  await expect(input).toHaveCSS('caret-color', 'rgb(255, 255, 255)');
+  const prefix = prompt.locator('[aria-hidden="true"]');
+  await expect(prefix).toHaveCSS('opacity', '1');
+  await input.press('Tab');
+  await expect(prefix).toHaveCSS('opacity', '0.65');
+  await input.fill('whoami');
+  await input.press('Enter');
+  await expect(desktop.getByRole('log', { name: 'Terminal output' }).locator('p').last())
+    .toHaveText('Hassan Radwan — Computer Engineering student.');
+  await expect(input).toBeFocused();
+  const inputBox = (await input.boundingBox())!;
+  const prefixBox = (await prefix.boundingBox())!;
+  expect(inputBox.x).toBeGreaterThanOrEqual(prefixBox.x + prefixBox.width);
+  expect(Math.abs(inputBox.y + inputBox.height / 2 - prefixBox.y - prefixBox.height / 2)).toBeLessThan(2);
+});
+
+test('terminal starts with the original profile transcript and keeps public copy free of shell disclaimers', async ({ page }) => {
+  const desktop = await launch(page);
+  const output = desktop.getByRole('log', { name: 'Terminal output' });
+  expect(await output.locator('p').evaluateAll(lines => lines.map(line => (line as HTMLElement).innerText.replace(/\s+/g, ' ').trim())))
+    .toEqual([
+      '$ whoami Hassan Radwan — Computer Engineering student.',
+      '$ cat interests.txt Software · real-world systems · racing simulation',
+      '$ ls projects/ orion/ onecode/ asurt-carla/ hotel-reservation/',
+    ]);
+  const input = desktop.getByRole('textbox', { name: 'Terminal command', exact: true });
+  await input.fill('help');
+  await input.press('Enter');
+  await expect(output).toContainText('Use Up/Down for command history.');
+  await expect(desktop.locator('.terminal-copy')).not.toContainText(/browser-only|no system shell|host access|not a system shell/i);
+});
+
 test('terminal lists the actual desktop project controls and opens existing workspace windows', async ({ page }) => {
   const desktop = await launch(page);
   const input = desktop.getByRole('textbox', { name: 'Terminal command', exact: true });
@@ -20,7 +64,7 @@ test('terminal lists the actual desktop project controls and opens existing work
   await input.fill('ls projects/');
   await input.press('Enter');
   for (const id of projects) await expect(output).toContainText(id);
-  await expect(output).not.toContainText('asurt-carla');
+  await expect(output.locator('p').last()).not.toContainText('asurt-carla');
   await input.fill('open orion');
   await input.press('Enter');
   const orion = desktop.getByRole('region', { name: 'ORION', exact: true });
@@ -138,14 +182,15 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
     const page = await context.newPage();
     const desktop = await launch(page);
     const input = desktop.getByRole('textbox', { name: 'Terminal command', exact: true });
-    const run = desktop.getByRole('button', { name: 'Run', exact: true });
     const output = desktop.getByRole('log', { name: 'Terminal output' });
+    await expect(desktop.locator('[data-terminal-form]').getByRole('button')).toHaveCount(0);
+    await expect(input).toHaveAttribute('enterkeyhint', 'send');
     await input.tap();
     await input.fill('help');
-    await run.tap();
+    await input.press('Enter');
     await expect(output).toContainText('open <project>');
     await expect(input).toBeFocused();
-    for (const control of [input, run]) {
+    for (const control of [input]) {
       const box = (await control.boundingBox())!;
       expect(box.height).toBeGreaterThanOrEqual(44);
       expect(box.width).toBeGreaterThanOrEqual(44);
@@ -155,7 +200,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
       expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
     }
     await input.fill('open projects/onecode');
-    await run.tap();
+    await input.press('Enter');
     await expect(desktop.getByRole('region', { name: 'OneCode', exact: true })).toBeVisible();
     await desktop.getByRole('navigation', { name: 'Open windows' }).getByRole('button', { name: 'Terminal', exact: true }).tap();
     await expect(input).toBeVisible();

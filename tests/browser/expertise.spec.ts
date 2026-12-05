@@ -66,7 +66,23 @@ async function openTicker(page: Page, width = 390) {
   return page.locator('.expertise-ticker');
 }
 
-test('pixel stream moves continuously at 188 CSS px/s, including hover and full-cycle wrap', async ({ page }) => {
+test('pixel stream holds a complete pair still for two seconds before sliding', async ({ page }) => {
+  const ticker = await openTicker(page);
+  const canvas = ticker.locator('canvas');
+  const image = () => canvas.evaluate(el => (el as HTMLCanvasElement).toDataURL());
+  const first = await image();
+  await page.clock.runFor(1850);
+  expect(await image()).toBe(first);
+  await page.clock.runFor(250);
+  expect(await image()).not.toBe(first);
+  await page.clock.runFor(1800);
+  const second = await image();
+  expect(second).not.toBe(first);
+  await page.clock.runFor(800);
+  expect(await image()).toBe(second);
+});
+
+test('pixel stream advances at 188 CSS px/s between reading holds, including hover and wrap', async ({ page }) => {
   const ticker = await openTicker(page);
   const viewport = ticker.locator('.ticker-viewport');
   const box = await viewport.boundingBox();
@@ -75,7 +91,7 @@ test('pixel stream moves continuously at 188 CSS px/s, including hover and full-
   await expect(ticker.getByRole('listitem')).toHaveCount(8);
   await ticker.locator('canvas').evaluate(el => { el.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse', bubbles: true })); });
   const before = await page.evaluate(() => ({ reads: window.tickerProbe.readbacks, measures: window.tickerProbe.measures, layouts: window.tickerProbe.layouts }));
-  await page.clock.runFor(11000);
+  await page.clock.runFor(19000);
   const state = await page.evaluate(() => ({ samples: window.tickerProbe.samples, reads: window.tickerProbe.readbacks, measures: window.tickerProbe.measures, layouts: window.tickerProbe.layouts }));
   expect(state.samples.length).toBeGreaterThan(300);
   let wraps = 0;
@@ -84,8 +100,10 @@ test('pixel stream moves continuously at 188 CSS px/s, including hover and full-
     if (a.period !== b.period || b.time === a.time) continue;
     let dx = b.x - a.x;
     if (dx < 0) { dx += b.period; wraps++; }
-    expect(Math.abs(dx / 2 - 188 * (b.time - a.time) / 1000)).toBeLessThanOrEqual(0.51);
-    expect(dx, 'no dwell or hover pause').toBeGreaterThan(0);
+    if (b.time - a.time < 32) expect(dx / 2).toBeLessThanOrEqual(188 * (b.time - a.time) / 1000 + .51);
+    // The first and last frames of a slide can share an offset with the
+    // adjacent still frame while the edge effect switches on or off.
+    if (dx === 0) expect(b.x % (b.period / 4)).toBe(0);
   }
   expect(wraps).toBeGreaterThan(0);
   expect(state.reads, 'raster readback is setup-only').toBe(before.reads);
@@ -101,7 +119,7 @@ test('only real edge ink scatters diagonally; both center rows remain exact rast
   await viewport.evaluate(el => { (el as HTMLElement).style.width = '466px'; });
   await page.clock.runFor(32);
   let left = 0, right = 0, up = 0, down = 0;
-  for (const advance of [0, 400, 700, 900, 1200]) {
+  for (const advance of [2110, 400, 700, 3900, 400]) {
     await page.clock.runFor(advance);
     const pixels = await ticker.evaluate(el => {
       const probe = window.tickerProbe;

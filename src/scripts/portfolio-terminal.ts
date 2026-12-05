@@ -32,7 +32,8 @@ export function initPortfolioTerminal(desktop: HTMLElement, openProject: (id: st
     line.textContent = text;
     output.append(line);
     while (output.childElementCount > 200) output.firstElementChild!.remove();
-    output.scrollTop = output.scrollHeight;
+    const scroller = output.parentElement!;
+    scroller.scrollTop = scroller.scrollHeight;
   };
 
   input.addEventListener('keydown', event => {
@@ -62,7 +63,7 @@ export function initPortfolioTerminal(desktop: HTMLElement, openProject: (id: st
     } else {
       switch (command) {
         case 'help':
-          print('help — show commands\nls [directory] — list projects or home\npwd — show virtual directory\ncd [directory] — home (~) or projects/\ncat interests.txt — read interests\nwhoami — about me\nopen <project> — open its workspace window\nclear — clear output\nUse Up/Down for command history. This is not a system shell.');
+          print('help — show commands\nls [directory] — list projects or home\npwd — show directory\ncd [directory] — home (~) or projects/\ncat interests.txt — read interests\nwhoami — about me\nopen <project> — open its workspace window\nclear — clear output\nUse Up/Down for command history.');
           break;
         case 'ls': {
           const path = resolve(args[0] || '.');

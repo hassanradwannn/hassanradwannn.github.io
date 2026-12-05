@@ -2,6 +2,7 @@
 const SCALE = 2;
 const HEIGHT = 90 * SCALE;
 const SPEED = 188;
+const HOLD = 2000;
 const TILE = 3 * SCALE;
 const SPREAD = 23 * SCALE;
 
@@ -10,17 +11,14 @@ interface Strip {
   summedInk: Uint32Array;
   stride: number;
   period: number;
+  panel: number;
 }
 
 function makeStrip(rows: string[][][], width: number, font: string, color: string): Strip {
   const image = document.createElement('canvas');
   const ctx = image.getContext('2d', { willReadFrequently: true });
   if (!ctx) throw new Error('Canvas unavailable');
-  ctx.font = `${11.5 * SCALE}px ${font}`;
-  // On narrow screens extend the strip, not the font or row count. Labels and
-  // stacks can pass through the viewport without overlapping or wrapping.
-  const panel = Math.ceil(Math.max(width, ...rows.flat().map(([label, stack]) =>
-    (ctx.measureText(label).width + ctx.measureText(stack).width) / SCALE + 24))) * SCALE;
+  const panel = Math.round(width * SCALE);
   image.width = panel * (rows.length + 1);
   image.height = HEIGHT;
   ctx.font = `${11.5 * SCALE}px ${font}`;
@@ -29,10 +27,30 @@ function makeStrip(rows: string[][][], width: number, font: string, color: strin
   for (let i = 0; i <= rows.length; i++) {
     rows[i % rows.length].forEach(([label, stack], row) => {
       const y = (27 + row * 45) * SCALE;
+      const pad = 4 * SCALE;
+      const gap = 8 * SCALE;
+      const leftWidth = ctx.measureText(label).width;
+      const rightWidth = ctx.measureText(stack).width;
+      const available = Math.max(1, panel - pad * 2 - gap);
+      const wrap = (text: string, max: number) => {
+        const lines: string[] = [];
+        for (const word of text.split(' ')) {
+          const last = lines.at(-1);
+          if (last && ctx.measureText(`${last} ${word}`).width <= max) lines[lines.length - 1] += ` ${word}`;
+          else lines.push(word);
+        }
+        return lines;
+      };
+      const draw = (text: string, x: number, limit: number) => {
+        const lines = wrap(text, limit);
+        const leading = Math.min(13, 36 / lines.length) * SCALE;
+        lines.forEach((line, index) => ctx.fillText(line, x, y + (index - (lines.length - 1) / 2) * leading, limit));
+      };
+      const fits = leftWidth + rightWidth <= available;
       ctx.textAlign = 'left';
-      ctx.fillText(label, i * panel + 4 * SCALE, y);
+      draw(label, i * panel + pad, fits ? leftWidth + 1 : available * .46);
       ctx.textAlign = 'right';
-      ctx.fillText(stack, (i + 1) * panel - 4 * SCALE, y);
+      draw(stack, (i + 1) * panel - pad, fits ? rightWidth + 1 : available * .54);
     });
   }
 
@@ -52,7 +70,7 @@ function makeStrip(rows: string[][][], width: number, font: string, color: strin
     }
   }
   ctx.putImageData(pixels, 0, 0);
-  return { image, summedInk, stride, period: panel * rows.length };
+  return { image, summedInk, stride, period: panel * rows.length, panel };
 }
 
 function hasInk(strip: Strip, x: number, y: number, w: number, h: number) {
@@ -61,12 +79,14 @@ function hasInk(strip: Strip, x: number, y: number, w: number, h: number) {
     - ink[(y + h) * stride + x] + ink[y * stride + x] > 0;
 }
 
-function paint(ctx: CanvasRenderingContext2D, strip: Strip, distance: number) {
+function paint(ctx: CanvasRenderingContext2D, strip: Strip, offset: number, moving: boolean) {
   const width = ctx.canvas.width;
   const edge = Math.min(65 * SCALE, Math.floor(width / 3));
-  const travel = Math.round(distance * SCALE);
-  const offset = travel % strip.period;
   ctx.clearRect(0, 0, width, HEIGHT);
+  if (!moving) {
+    ctx.drawImage(strip.image, offset, 0, width, HEIGHT, 0, 0, width, HEIGHT);
+    return;
+  }
   // The center is an unmodified crop; neither rules nor unrelated confetti are
   // rasterized into it. Only occupied tiles of the moving glyph strip scatter.
   ctx.drawImage(strip.image, offset + edge, 0, width - 2 * edge, HEIGHT,
@@ -80,7 +100,7 @@ function paint(ctx: CanvasRenderingContext2D, strip: Strip, distance: number) {
       for (let y = 12 * SCALE; y < 86 * SCALE; y += TILE) {
         const h = Math.min(TILE, HEIGHT - y);
         if (!hasInk(strip, offset + x, y, w, h)) continue;
-        const rnd = ((Math.floor((x + travel) / TILE) * 73856093 ^ Math.floor(y / TILE) * 19349663) & 1023) / 1023;
+        const rnd = ((Math.floor((x + offset) / TILE) * 73856093 ^ Math.floor(y / TILE) * 19349663) & 1023) / 1023;
         if (rnd < Math.max(0, (power - .60) * .65)) continue;
         const dx = (side === 0 ? -1 : 1) * Math.round(power * SPREAD * (.35 + .65 * rnd));
         const dy = Math.round(power * SPREAD * .75 * ((side === 0 ? -.9 : .3) + rnd - .5));
@@ -107,7 +127,9 @@ export async function mountPixelStream(ticker: HTMLElement) {
   const context = ctx;
   let strip: Strip | undefined;
   let frame = 0;
-  let distance = 53; // Same initial phase as the motion study (106 raster pixels).
+  let elapsed = 0;
+  let lastOffset = -1;
+  let wasMoving = false;
   let lastTime = 0;
   let width = 0;
   let failed = false;
@@ -117,10 +139,23 @@ export async function mountPixelStream(ticker: HTMLElement) {
     cancelAnimationFrame(frame);
     frame = 0;
   }
+  function render() {
+    if (!strip) return;
+    const slide = strip.panel / SCALE / SPEED * 1000;
+    const interval = HOLD + slide;
+    const cycle = elapsed % (interval * rows.length);
+    const within = cycle % interval;
+    const moving = within >= HOLD;
+    const offset = (Math.floor(cycle / interval) * strip.panel + Math.round(Math.max(0, within - HOLD) * SPEED * SCALE / 1000)) % strip.period;
+    if (offset === lastOffset && moving === wasMoving) return;
+    paint(context, strip, offset, moving);
+    lastOffset = offset;
+    wasMoving = moving;
+  }
   function draw(time: number) {
-    distance += (time - lastTime) * SPEED / 1000;
+    elapsed += Math.max(0, time - lastTime);
     lastTime = time;
-    paint(context, strip!, distance);
+    render();
     frame = requestAnimationFrame(draw);
   }
   function refresh() {
@@ -130,7 +165,8 @@ export async function mountPixelStream(ticker: HTMLElement) {
       return;
     }
     if (!strip || suspended || document.hidden) return;
-    paint(context, strip, distance);
+    lastOffset = -1;
+    render();
     viewport.setAttribute('data-animated', '');
     lastTime = performance.now();
     frame = requestAnimationFrame(draw);
@@ -146,6 +182,7 @@ export async function mountPixelStream(ticker: HTMLElement) {
     try {
       const style = getComputedStyle(ticker);
       strip = makeStrip(rows, width, style.fontFamily, style.color);
+      elapsed = 0;
       canvas.width = Math.round(width * SCALE);
       canvas.height = HEIGHT;
       context.fillStyle = style.color;
