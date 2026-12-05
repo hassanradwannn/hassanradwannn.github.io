@@ -156,6 +156,7 @@ h3 { font-size: 1.2rem; font-weight: 500; }
   .mobile-menu[data-state='closing'] summary::after { content: '+'; }
   .mobile-menu summary::-webkit-details-marker { display: none; }
   .mobile-menu nav { position: absolute; left: 0; right: 0; top: 100%; z-index: 20; display: grid; gap: 4px; padding: 12px; border: 2px solid var(--ink); background: var(--paper); box-shadow: 4px 4px 0 var(--ink); }
+  .mobile-menu-pixels { position: absolute; left: -20px; top: 100%; z-index: 21; width: calc(100% + 40px); pointer-events: none; }
   .mobile-menu:not([open]) nav { display: none; }
   .mobile-menu[data-state='closing'] nav { pointer-events: none; }
   .mobile-menu nav a { display: inline-flex; align-items: center; min-height: 44px; padding: .3rem .75rem; }

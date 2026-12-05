@@ -217,46 +217,255 @@ test('mobile menu leaves header fixed and closes on selection, Escape and outsid
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/favicon-hr.svg');
 });
 
-test('mobile menu taps retract, reopen and reverse a stepped pixel animation', async ({ browser }) => {
+test('mobile menu assembles live cells with flying monochrome square tiles, then retraces them', async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'no-preference' });
   const page = await context.newPage();
+  await page.clock.install({ time: new Date(0) });
+  await page.clock.pauseAt(new Date(1024));
+  await page.addInitScript(() => {
+    const fill = CanvasRenderingContext2D.prototype.fillRect;
+    const clear = CanvasRenderingContext2D.prototype.clearRect;
+    const draws = new WeakMap<HTMLCanvasElement, number[][]>();
+    CanvasRenderingContext2D.prototype.clearRect = function (...args) {
+      draws.set(this.canvas, []);
+      return clear.apply(this, args);
+    };
+    CanvasRenderingContext2D.prototype.fillRect = function (...args) {
+      draws.get(this.canvas)?.push(args);
+      return fill.apply(this, args);
+    };
+    (window as any).__pixelDraws = draws;
+  });
+  await page.goto('http://127.0.0.1:4321/');
+  await page.evaluate(() => document.fonts.ready);
+  const menu = page.locator('.mobile-menu');
+  const summary = menu.locator('summary');
+  const nav = menu.locator('nav');
+  const header = await page.locator('.site-header').boundingBox();
+  const logo = await page.locator('.wordmark').boundingBox();
+  await summary.tap();
+  await expect(summary).toHaveAttribute('aria-expanded', 'true');
+  await page.clock.runFor(160);
+  const particles = menu.locator('canvas');
+  await expect(particles).toHaveCount(1);
+  const sample = () => particles.evaluate(canvas => {
+    const panel = canvas.parentElement!.querySelector('nav')!;
+    const rect = canvas.getBoundingClientRect();
+    const data = (canvas as HTMLCanvasElement).getContext('2d')!.getImageData(0, 0, (canvas as HTMLCanvasElement).width, (canvas as HTMLCanvasElement).height).data;
+    let painted = 0;
+    let monochrome = true;
+    for (let i = 0; i < data.length; i += 4) {
+      if (!data[i + 3]) continue;
+      painted++;
+      if (![0, 255].includes(data[i]) || data[i] !== data[i + 1] || data[i] !== data[i + 2]) monochrome = false;
+    }
+    return {
+      clip: getComputedStyle(panel).clipPath,
+      transform: getComputedStyle(panel).transform,
+      draws: (window as any).__pixelDraws.get(canvas) as number[][],
+      painted, monochrome, top: rect.top,
+      pointerEvents: getComputedStyle(canvas).pointerEvents,
+      hidden: canvas.getAttribute('aria-hidden'),
+    };
+  });
+  const opening = await sample();
+  expect(opening.clip).toMatch(/^path\(/);
+  expect((opening.clip.match(/M/g) || []).length).toBeGreaterThan(5);
+  const cells = [...opening.clip.matchAll(/M\s*([\d.]+)\s+([\d.]+)\s*H\s*([\d.]+)\s*V\s*([\d.]+)\s*H\s*([\d.]+)\s*Z/g)];
+  expect(cells.length).toBeGreaterThan(5);
+  expect(cells.every(([, x, y, right, bottom, left]) => +right - +x <= 11 && +bottom - +y === 11 && +left === +x)).toBe(true);
+  expect(opening.transform).toBe('none');
+  expect(opening.painted).toBeGreaterThan(0);
+  expect(opening.monochrome).toBe(true);
+  expect(opening.draws.length).toBeGreaterThan(5);
+  expect(opening.draws.every(([, , w, h]) => w === h && w >= 1 && w <= 11)).toBe(true);
+  expect(opening.draws.some(([x, y]) => x % 11 !== 20 % 11 || y % 11 !== 0)).toBe(true);
+  expect(opening.pointerEvents).toBe('none');
+  expect(opening.hidden).toBe('true');
+  expect(opening.top).toBeGreaterThanOrEqual(header!.height - 2);
+  expect(await page.locator('.site-header').boundingBox()).toEqual(header);
+  expect(await page.locator('.wordmark').boundingBox()).toEqual(logo);
+  expect(await nav.locator('a').count()).toBe(4);
+  expect(await menu.locator('canvas a, [aria-hidden="true"] a').count()).toBe(0);
+  mkdirSync(evidence, { recursive: true });
+  await page.screenshot({ path: join(evidence, 'pixel-assembly-160ms.png') });
+  await page.clock.runFor(80);
+  const later = await sample();
+  expect(later.clip).not.toBe(opening.clip);
+  expect(later.draws).not.toEqual(opening.draws);
+  await summary.tap();
+  await expect(summary).toHaveAttribute('aria-expanded', 'false');
+  const reversing = await sample();
+  expect(reversing.clip).toBe(later.clip);
+  expect(reversing.draws).toEqual(later.draws); // Same resources and position, no restart/flash.
+  await page.clock.runFor(80);
+  const closing = await sample();
+  const cellCount = (clip: string) => (clip.match(/M/g) || []).length;
+  expect(cellCount(closing.clip)).toBeLessThan(cellCount(later.clip));
+  // Touch dispatch and rAF can straddle a frame; the reverse must return near
+  // the earlier assembly phase, not jump to either endpoint or restart.
+  expect(Math.abs(cellCount(closing.clip) - cellCount(opening.clip))).toBeLessThan((cellCount(later.clip) - cellCount(opening.clip)) / 4);
+  expect(closing.draws.length).toBeGreaterThan(5);
+  await page.screenshot({ path: join(evidence, 'pixel-dispersal-160ms.png') });
+  await summary.tap();
+  await expect(summary).toHaveAttribute('aria-expanded', 'true');
+  await page.clock.runFor(266);
+  await expect(menu).toHaveAttribute('data-state', 'open');
+  await expect(particles).toHaveCount(0);
+  expect(await nav.evaluate(el => getComputedStyle(el).clipPath)).toBe('none');
+  await page.screenshot({ path: join(evidence, 'pixel-assembly-open.png') });
+  await summary.tap();
+  await page.clock.runFor(430);
+  await expect(menu).not.toHaveAttribute('open');
+  await expect(nav).toBeHidden();
+  await expect(particles).toHaveCount(0);
+  await context.close();
+});
+
+test('rapid mobile touch toggles reverse one assembly and release every animation frame', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'no-preference' });
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  await page.clock.install({ time: new Date(0) });
+  await page.clock.pauseAt(new Date(1024));
+  await page.addInitScript(() => {
+    const request = window.requestAnimationFrame;
+    const cancel = window.cancelAnimationFrame;
+    const active = new Set<number>();
+    (window as any).__menuFrames = active;
+    window.requestAnimationFrame = callback => {
+      const id = request(time => { active.delete(id); callback(time); });
+      active.add(id);
+      return id;
+    };
+    window.cancelAnimationFrame = id => { active.delete(id); cancel(id); };
+  });
   await page.goto('http://127.0.0.1:4321/');
   const menu = page.locator('.mobile-menu');
   const summary = menu.locator('summary');
   const nav = menu.locator('nav');
+  const particles = menu.locator('canvas');
+  const header = await page.locator('.site-header').boundingBox();
   await summary.tap();
-  await expect(summary).toHaveAttribute('aria-expanded', 'true');
-  await expect(nav).toBeVisible();
-  await expect(menu).toHaveAttribute('data-state', 'open');
-  const frames = await nav.evaluate(async el => {
-    const summary = el.parentElement!.querySelector('summary')!;
-    (summary as HTMLElement).click();
-    const animation = el.getAnimations()[0];
-    await animation.ready;
-    animation.pause();
-    return { rate: animation.playbackRate, frames: (animation.effect as KeyframeEffect).getKeyframes() };
-  });
-  expect(frames.rate).toBe(-1);
-  expect(frames.frames.some(frame => String(frame.clipPath).startsWith('polygon('))).toBe(true);
-  expect(frames.frames.some(frame => String(frame.transform).includes('6px'))).toBe(true);
-  expect(frames.frames.every(frame => frame.easing.includes('steps('))).toBe(true);
-  await expect(summary).toHaveAttribute('aria-expanded', 'false');
-  await summary.tap(); // Reverse the still-visible closing panel, not details.open.
-  await expect(summary).toHaveAttribute('aria-expanded', 'true');
-  await expect(menu).toHaveAttribute('data-state', 'open');
+  await page.clock.runFor(176);
+  await particles.evaluate(canvas => { (window as any).__assemblyCanvas = canvas; });
+  for (let i = 0; i < 12; i++) {
+    await summary.tap();
+    const opening = i % 2 !== 0;
+    await expect(summary).toHaveAttribute('aria-expanded', String(opening));
+    await expect(menu).toHaveAttribute('data-state', opening ? 'opening' : 'closing');
+    await expect(nav).toHaveJSProperty('inert', !opening);
+    await expect(particles).toHaveCount(1);
+    expect(await particles.evaluate(canvas => canvas === (window as any).__assemblyCanvas)).toBe(true);
+    expect(await page.evaluate(() => (window as any).__menuFrames.size)).toBe(1);
+    expect(await page.locator('.site-header').boundingBox()).toEqual(header);
+    await page.clock.runFor(16);
+  }
   await summary.tap();
+  await page.clock.runFor(430);
   await expect(menu).not.toHaveAttribute('open');
-  await expect(nav).toBeHidden();
+  await expect(particles).toHaveCount(0);
+  expect(await page.evaluate(() => (window as any).__menuFrames.size)).toBe(0);
+  expect(await nav.evaluate(el => getComputedStyle(el).clipPath)).toBe('none');
   await summary.tap();
+  await page.clock.runFor(384);
+  await expect(menu).toHaveAttribute('data-state', 'opening');
+  await page.clock.runFor(46);
   await expect(menu).toHaveAttribute('data-state', 'open');
-  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(particles).toHaveCount(0);
+  expect(await page.evaluate(() => (window as any).__menuFrames.size)).toBe(0);
   await summary.tap();
+  await page.clock.runFor(384);
+  await expect(menu).toHaveAttribute('data-state', 'closing');
+  await page.clock.runFor(46);
   await expect(menu).not.toHaveAttribute('open');
-  await summary.tap();
-  expect(await nav.evaluate(el => el.getAnimations().length)).toBe(0);
-  await expect(nav).toBeVisible();
+  expect(await page.evaluate(() => (window as any).__menuFrames.size)).toBe(0);
+  expect(errors).toEqual([]);
   await context.close();
 });
+
+test('mobile assembly settles cleanly on reduced motion, resize and page hide', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.clock.install({ time: new Date(0) });
+  await page.clock.pauseAt(new Date(1024));
+  await page.goto('/');
+  const menu = page.locator('.mobile-menu');
+  const summary = menu.locator('summary');
+  const nav = menu.locator('nav');
+  const particles = menu.locator('canvas');
+  await summary.click();
+  await page.clock.runFor(112);
+  await expect(particles).toHaveCount(1);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(menu).toHaveAttribute('data-state', 'open');
+  await expect(particles).toHaveCount(0);
+  expect(await nav.evaluate(el => el.style.clipPath)).toBe('');
+  await summary.click();
+  await expect(menu).not.toHaveAttribute('open');
+  await summary.click();
+  await expect(menu).toHaveAttribute('data-state', 'open');
+  await expect(particles).toHaveCount(0);
+  expect(await nav.evaluate(el => el.getAnimations().length)).toBe(0);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await summary.click();
+  await page.clock.runFor(112);
+  await expect(menu).toHaveAttribute('data-state', 'closing');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(menu).not.toHaveAttribute('open');
+  await expect(particles).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await summary.click();
+  await page.clock.runFor(112);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await expect(menu).toHaveAttribute('data-state', 'open');
+  await expect(particles).toHaveCount(0);
+  expect(await nav.evaluate(el => el.style.clipPath)).toBe('');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await summary.click();
+  await page.clock.runFor(96);
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pagehide')));
+  await expect(menu).not.toHaveAttribute('open');
+  await expect(particles).toHaveCount(0);
+  await page.clock.runFor(1000);
+  expect(await nav.evaluate(el => el.style.clipPath)).toBe('');
+});
+
+test('mobile assembly leaves live links clickable and exposes no decorative navigation', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'no-preference' });
+  const page = await context.newPage();
+  await page.clock.install({ time: new Date(0) });
+  await page.clock.pauseAt(new Date(1024));
+  await page.goto('http://127.0.0.1:4321/');
+  await page.locator('.mobile-menu summary').tap();
+  await page.clock.runFor(288);
+  const navigation = page.getByRole('navigation', { name: 'Mobile', exact: true });
+  await expect(page.locator('.mobile-menu canvas')).toHaveCount(1);
+  await expect(navigation.getByRole('link')).toHaveCount(4);
+  const accessibility = await navigation.ariaSnapshot();
+  expect(accessibility).not.toMatch(/canvas|image|presentation/i);
+  expect((accessibility.match(/link /g) || []).length).toBe(4);
+  await navigation.getByRole('link', { name: 'Work', exact: true }).tap();
+  await expect(page).toHaveURL(/\/work\/$/);
+  await context.close();
+});
+
+for (const missing of ['canvas', 'clip-path']) {
+  test(`mobile menu falls back to the semantic disclosure without ${missing}`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(missing => {
+      if (missing === 'canvas') Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { value: () => null });
+      else Object.defineProperty(CSS, 'supports', { value: () => false });
+    }, missing);
+    await page.goto('/');
+    await page.locator('.mobile-menu summary').click();
+    await expect(page.locator('.mobile-menu')).toHaveAttribute('data-state', 'open');
+    await expect(page.locator('.mobile-menu canvas')).toHaveCount(0);
+    await page.getByRole('navigation', { name: 'Mobile', exact: true }).getByRole('link', { name: 'Work', exact: true }).click();
+    await expect(page).toHaveURL(/\/work\/$/);
+  });
+}
 
 test('responsive images use smaller static WebP files and one caption per image', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
