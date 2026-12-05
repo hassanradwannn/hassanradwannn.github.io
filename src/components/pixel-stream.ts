@@ -121,7 +121,7 @@ function paint(ctx: CanvasRenderingContext2D, strip: Strip, offset: number, movi
   }
 }
 
-export async function mountPixelStream(ticker: HTMLElement) {
+export function mountPixelStream(ticker: HTMLElement) {
   const viewport = ticker.querySelector<HTMLElement>('.ticker-viewport')!;
   const canvas = ticker.querySelector<HTMLCanvasElement>('.ticker-ink')!;
   const rows = [...ticker.querySelectorAll('ul')].map(list => [...list.querySelectorAll('li')]
@@ -202,7 +202,8 @@ export async function mountPixelStream(ticker: HTMLElement) {
     }
   }
 
-  await document.fonts.ready;
+  // This ticker uses the workstation's local monospace stack, not the
+  // downloadable site fonts. Start its reading hold without waiting for them.
   rebuild(viewport.getBoundingClientRect().width);
   const observer = new ResizeObserver(entries => {
     const nextWidth = entries[0].contentRect.width;

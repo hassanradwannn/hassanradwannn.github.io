@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Locator } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
 async function launch(page: import('@playwright/test').Page) {
@@ -8,6 +8,18 @@ async function launch(page: import('@playwright/test').Page) {
   const desktop = page.getByRole('dialog', { name: 'Portfolio desktop' });
   await expect(desktop).toHaveAttribute('data-state', 'open');
   return desktop;
+}
+
+async function expectPromptVisible(desktop: Locator) {
+  await expect.poll(() => desktop.locator('[data-terminal-form]').evaluate(form => {
+    const prompt = form.getBoundingClientRect();
+    const pane = form.parentElement!.getBoundingClientRect();
+    const viewport = window.visualViewport;
+    const top = viewport?.offsetTop || 0;
+    const bottom = top + (viewport?.height || innerHeight);
+    return prompt.height >= 44 && prompt.top >= Math.max(pane.top, top)
+      && prompt.bottom <= Math.min(pane.bottom, bottom) + 1;
+  })).toBe(true);
 }
 
 test('terminal uses an inline prompt with Enter submission and a caret instead of a focus box', async ({ page }) => {
@@ -185,6 +197,8 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
     const output = desktop.getByRole('log', { name: 'Terminal output' });
     await expect(desktop.locator('[data-terminal-form]').getByRole('button')).toHaveCount(0);
     await expect(input).toHaveAttribute('enterkeyhint', 'send');
+    await expect(input).not.toBeFocused();
+    await expectPromptVisible(desktop);
     await input.tap();
     await input.fill('help');
     await input.press('Enter');
@@ -204,12 +218,82 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
     await expect(desktop.getByRole('region', { name: 'OneCode', exact: true })).toBeVisible();
     await desktop.getByRole('navigation', { name: 'Open windows' }).getByRole('button', { name: 'Terminal', exact: true }).tap();
     await expect(input).toBeVisible();
+    await expectPromptVisible(desktop);
     const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
     expect(axe.violations).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await context.close();
   });
 }
+
+test('mobile terminal reveals its prompt on switching, reopening and focus without scrolling the page', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ viewport: { width: 320, height: 568 }, baseURL, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  const desktop = await launch(page);
+  const input = desktop.getByRole('textbox', { name: 'Terminal command', exact: true });
+  const pane = desktop.locator('.terminal-copy');
+  const tasks = desktop.getByRole('navigation', { name: 'Open windows' });
+  const pageY = await page.evaluate(() => scrollY);
+  await expectPromptVisible(desktop);
+  await expect(input).not.toBeFocused();
+  await input.fill('help');
+  await input.press('Enter');
+  await expectPromptVisible(desktop);
+  await pane.evaluate(el => { el.scrollTop = 0; });
+  await desktop.getByRole('button', { name: 'Open ORION', exact: true }).tap();
+  await tasks.getByRole('button', { name: 'Terminal', exact: true }).tap();
+  await expectPromptVisible(desktop);
+  await expect(input).not.toBeFocused();
+  await pane.evaluate(el => { el.scrollTop = 0; });
+  await input.evaluate(el => el.focus({ preventScroll: true }));
+  await expectPromptVisible(desktop);
+  await desktop.getByRole('button', { name: 'Close Terminal window' }).tap();
+  await desktop.getByRole('button', { name: 'Open terminal', exact: true }).tap();
+  await expectPromptVisible(desktop);
+  await desktop.getByRole('button', { name: 'Close desktop' }).tap();
+  await page.getByRole('link', { name: 'Open portfolio desktop', exact: true }).tap();
+  await expectPromptVisible(desktop);
+  await expect(input).not.toBeFocused();
+  expect(await page.evaluate(() => scrollY)).toBe(pageY);
+  await context.close();
+});
+
+test('mobile terminal follows keyboard-like visual viewport contraction and iOS offset changes', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, baseURL, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  const desktop = await launch(page);
+  const input = desktop.getByRole('textbox', { name: 'Terminal command', exact: true });
+  const pane = desktop.locator('.terminal-copy');
+  const pageY = await page.evaluate(() => scrollY);
+  await input.fill('help');
+  await input.press('Enter');
+  await expectPromptVisible(desktop);
+  for (const viewport of [
+    { height: 360, top: 0, event: 'resize' },
+    { height: 360, top: 84, event: 'scroll' },
+    { height: 300, top: 120, event: 'resize' },
+    { height: 844, top: 0, event: 'resize' },
+  ]) {
+    await pane.evaluate(el => { el.scrollTop = 0; });
+    await page.evaluate(({ height, top, event }) => {
+      // Desktop automation has no OS keyboard. Keep the real viewport event target
+      // and model Safari changing its visible height/offset, not the layout viewport.
+      Object.defineProperties(visualViewport!, {
+        height: { configurable: true, value: height },
+        offsetTop: { configurable: true, value: top },
+      });
+      visualViewport!.dispatchEvent(new Event(event));
+    }, viewport);
+    await expect.poll(async () => {
+      const box = (await desktop.boundingBox())!;
+      return Math.abs(box.y - viewport.top) < 1 && Math.abs(box.height - viewport.height) < 1;
+    }).toBe(true);
+    await expectPromptVisible(desktop);
+    await expect(input).toBeFocused();
+    expect(await page.evaluate(() => scrollY)).toBe(pageY);
+  }
+  await context.close();
+});
 
 // Keep this suite portable so each worker can use its own static preview port.
 test('launcher integrates CLICK ME with the artwork and retains its accessible fallback', async ({ page, browser, baseURL }) => {

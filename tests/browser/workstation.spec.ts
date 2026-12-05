@@ -46,12 +46,12 @@ async function expectBounded(desktop: Locator) {
 }
 
 for (const width of [360, 390, 768]) {
-  test(`touch workstation at ${width}px uses one bounded pane and keeps every open app reachable`, async ({ browser }) => {
-    const context = await browser.newContext({ viewport: { width, height: 844 }, hasTouch: true, isMobile: true });
+  test(`touch workstation at ${width}px uses one bounded pane and keeps every open app reachable`, async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ viewport: { width, height: 844 }, baseURL, hasTouch: true, isMobile: true });
     const page = await context.newPage();
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
-    await page.goto('http://127.0.0.1:4321/');
+    await page.goto('/');
     await page.getByRole('link', { name: 'Open portfolio desktop' }).tap();
     const desktop = page.getByRole('dialog', { name: 'Portfolio desktop' });
     await expect(desktop).toHaveAttribute('data-state', 'open');
@@ -132,89 +132,43 @@ for (const width of [360, 390, 768]) {
   });
 }
 
-test('mobile Split explicitly stacks two independent scrollers and taskbar replaces only the focused pane', async ({ browser }) => {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+test('mobile has no split controls and keeps the single app between top tasks and the bottom dock', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, baseURL, hasTouch: true, isMobile: true });
   const page = await context.newPage();
-  await page.goto('http://127.0.0.1:4321/');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
   await page.getByRole('link', { name: 'Open portfolio desktop' }).tap();
   const desktop = page.getByRole('dialog', { name: 'Portfolio desktop' });
   await expect(desktop).toHaveAttribute('data-state', 'open');
-  const split = desktop.getByRole('button', { name: 'Split', exact: true });
+  await expect(desktop.locator('[data-split], #window-pane-help')).toHaveCount(0);
+  await expect(desktop.getByRole('button', { name: 'Split', exact: true })).toHaveCount(0);
   const tasks = desktop.getByRole('navigation', { name: 'Open windows' });
-  await expect(split).toBeDisabled();
-  await expect(split).toHaveCSS('-webkit-tap-highlight-color', 'rgba(0, 0, 0, 0)');
   for (const name of ['ORION', 'OneCode']) await desktop.getByRole('button', { name: `Open ${name}`, exact: true }).tap();
-  await expect(split).toBeEnabled();
-  await expect(split).toHaveAttribute('aria-pressed', 'false');
-  await expect(desktop.locator('[data-window]:visible')).toHaveCount(1);
-  await split.tap();
-  await expect(split).toHaveAttribute('aria-pressed', 'true');
-  await expect(desktop.locator('[data-window]:visible')).toHaveCount(2);
-  await expectBounded(desktop);
-  const orion = desktop.getByRole('region', { name: 'ORION', exact: true });
-  const onecode = desktop.getByRole('region', { name: 'OneCode', exact: true });
-  const orionBody = orion.locator('.desk-window-body');
-  const onecodeBody = onecode.locator('.desk-window-body');
-  const orionBox = await orion.boundingBox();
-  const onecodeBox = await onecode.boundingBox();
-  await swipeUp(page, orionBody);
-  await expect.poll(() => orionBody.evaluate(el => el.scrollTop)).toBeGreaterThan(50);
-  expect(await onecodeBody.evaluate(el => el.scrollTop)).toBe(0);
-  await swipeUp(page, onecodeBody);
-  await expect.poll(() => onecodeBody.evaluate(el => el.scrollTop)).toBeGreaterThan(50);
-  const scroll = await onecodeBody.evaluate(el => el.scrollTop);
-  expect(await orion.boundingBox()).toEqual(orionBox);
-  expect(await onecode.boundingBox()).toEqual(onecodeBox);
-  await tasks.getByRole('button', { name: 'ORION', exact: true }).tap();
-  await expect(orion).toBeFocused();
-  await desktop.getByRole('button', { name: 'Open Hotel', exact: true }).tap();
-  await expect(orion).toBeHidden();
-  await expect(onecode).toBeVisible();
-  await expect(desktop.getByRole('region', { name: 'Hotel', exact: true })).toBeFocused();
-  await expect(tasks.getByRole('button')).toHaveCount(4);
-  await tasks.getByRole('button', { name: 'ORION', exact: true }).tap();
-  await expect(orion).toBeFocused();
-  await expect(onecode).toBeVisible();
-  await expect(desktop.getByRole('region', { name: 'Hotel', exact: true })).toHaveCount(0);
-  expect(await onecodeBody.evaluate(el => el.scrollTop)).toBe(scroll);
-  await expect(desktop.locator('[data-window]:visible')).toHaveCount(2);
-  await expectBounded(desktop);
   for (const size of [{ width: 844, height: 390 }, { width: 320, height: 568 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(size);
-    await expect(desktop.locator('[data-window]:visible')).toHaveCount(2);
-    await expectBounded(desktop);
-    for (const button of await desktop.locator('[data-split], [data-window]:visible [data-close]').all()) {
-      const box = (await button.boundingBox())!;
-      expect(box.width).toBeGreaterThanOrEqual(44);
-      expect(box.height).toBeGreaterThanOrEqual(44);
-      expect(box.y + box.height).toBeLessThanOrEqual(size.height);
+    for (const name of ['Terminal', 'ORION', 'OneCode']) {
+      await tasks.getByRole('button', { name, exact: true }).tap();
+      await expect(desktop.locator('[data-window]:visible')).toHaveCount(1);
+      await expectBounded(desktop);
+      const app = (await desktop.locator('[data-window]:visible').boundingBox())!;
+      const dock = (await desktop.getByRole('navigation', { name: 'Project folders' }).boundingBox())!;
+      const picker = (await tasks.boundingBox())!;
+      const exit = (await desktop.getByRole('button', { name: 'Close desktop' }).boundingBox())!;
+      expect(picker.y + picker.height).toBeLessThanOrEqual(app.y);
+      expect(exit.y + exit.height).toBeLessThanOrEqual(app.y);
+      expect(dock.y).toBeGreaterThanOrEqual(app.y + app.height);
+      expect(dock.y + dock.height).toBeLessThanOrEqual(size.height);
+      await expect(desktop.locator('.workstation-windows')).not.toHaveAttribute('data-split');
     }
   }
-  await split.tap();
-  await expect(orion).toBeVisible();
-  await expect(onecode).toBeHidden();
-  await expect(desktop.locator('[data-window]:visible')).toHaveCount(1);
-  await tasks.getByRole('button', { name: 'OneCode', exact: true }).tap();
-  await split.tap();
-  await expect(desktop.locator('[data-window]:visible')).toHaveCount(2);
-  // Closing either pane collapses Split and focuses its survivor, not a background app.
-  await orion.getByRole('button', { name: 'Close ORION window' }).tap();
-  await expect(onecode).toBeFocused();
-  await expect(split).toHaveAttribute('aria-pressed', 'false');
-  await expect(desktop.locator('[data-window]:visible')).toHaveCount(1);
-  await expectBounded(desktop);
-  await desktop.getByRole('button', { name: 'Open ORION', exact: true }).tap();
-  await expect(desktop.locator('[data-window="orion"]')).toHaveCount(1);
-  await expect(desktop.locator('[data-window]:visible')).toHaveCount(1);
-  const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
-  expect(axe.violations).toEqual([]);
-  await split.tap();
+  await desktop.getByRole('button', { name: 'Close OneCode window' }).tap();
+  await expect(desktop.getByRole('region', { name: 'ORION', exact: true })).toBeFocused();
   mkdirSync(evidence, { recursive: true });
-  await page.screenshot({ path: join(evidence, 'workstation-mobile-split.png') });
+  await page.screenshot({ path: join(evidence, 'workstation-mobile-single-app.png') });
   await context.close();
 });
 
-test('responsive workstation retains desktop geometry, split choice and keyboard navigation across reopen', async ({ page }) => {
+test('responsive workstation retains desktop geometry and single-app keyboard navigation across reopen', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.goto('/');
@@ -232,10 +186,9 @@ test('responsive workstation retains desktop geometry, split choice and keyboard
   await expect(desktop.locator('[data-window]:visible')).toHaveCount(1);
   await expect(orion).toBeFocused();
   await expectBounded(desktop);
-  const split = desktop.getByRole('button', { name: 'Split', exact: true });
-  await split.press('Enter');
-  await expect(desktop.locator('[data-window]:visible')).toHaveCount(2);
   const onecode = desktop.getByRole('region', { name: 'OneCode', exact: true });
+  await tasks.getByRole('button', { name: 'OneCode', exact: true }).press('Enter');
+  await expect(orion).toBeHidden();
   await onecode.locator('.desk-window-body').focus();
   await page.keyboard.press('PageDown');
   await expect.poll(() => onecode.locator('.desk-window-body').evaluate(el => el.scrollTop)).toBeGreaterThan(50);
@@ -244,26 +197,23 @@ test('responsive workstation retains desktop geometry, split choice and keyboard
   await expect(orion).toBeFocused();
   await desktop.getByRole('button', { name: 'Close desktop' }).click();
   await launcher.click();
-  await expect(split).toHaveAttribute('aria-pressed', 'true');
-  await expect(desktop.locator('[data-window]:visible')).toHaveCount(2);
+  await expect(desktop.locator('[data-window]:visible')).toHaveCount(1);
+  await expect(orion).toBeVisible();
   await page.setViewportSize({ width: 1440, height: 960 });
   await expect(desktop.locator('[data-window]:visible')).toHaveCount(3);
-  await expect(split).toBeHidden();
+  await expect(desktop.locator('[data-split]')).toHaveCount(0);
   await expect(orion.getByRole('button', { name: 'Resize ORION window' })).toBeVisible();
   await expect.poll(() => orion.boundingBox()).toEqual(rectangle);
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(split).toHaveAttribute('aria-pressed', 'true');
-  await expect(desktop.locator('[data-window]:visible')).toHaveCount(2);
+  await expect(desktop.locator('[data-window]:visible')).toHaveCount(1);
   await expectBounded(desktop);
   await page.keyboard.press('Escape');
   await expect(orion).toBeHidden();
   await expect(onecode).toBeFocused();
-  await expect(split).toHaveAttribute('aria-pressed', 'false');
   await page.keyboard.press('Escape');
   await desktop.getByRole('button', { name: 'Close Terminal window' }).click();
   await expect(tasks.getByRole('button')).toHaveCount(0);
   await expect(desktop.locator('[data-window]:visible')).toHaveCount(0);
-  await expect(split).toBeDisabled();
   await expect(desktop.getByRole('button', { name: 'Open terminal', exact: true })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(desktop.getByRole('region', { name: 'Terminal', exact: true })).toBeFocused();
@@ -349,10 +299,10 @@ test('reduced motion skips the cursor loop and desktop transition; repeated runs
   }
 });
 
-test('without JavaScript the workstation links to the ordinary project archive', async ({ browser }) => {
-  const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
+test('without JavaScript the workstation links to the ordinary project archive', async ({ browser, baseURL }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 }, baseURL });
   const page = await context.newPage();
-  await page.goto('http://127.0.0.1:4321/');
+  await page.goto('/');
   await page.getByRole('link', { name: 'Open portfolio desktop' }).click();
   await expect(page).toHaveURL(/\/work\/$/);
   await expect(page.locator('h1')).toBeVisible();
@@ -391,11 +341,8 @@ test('project windows coexist, reuse genuine case studies, scroll, move and swit
   await expect(orion.locator('.screenshot img').first()).toHaveAttribute('loading', 'eager');
   await expect(orion.locator('.screenshot img').nth(1)).toHaveAttribute('loading', 'lazy');
   await expect(orion.locator('.desk-window-body')).toHaveCSS('overflow-y', 'auto');
-  const caret = desktop.locator('.terminal-caret');
-  await expect(caret).toHaveCSS('animation-name', /terminal-blink/);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(caret).toHaveCSS('animation-name', 'none');
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(desktop.locator('.terminal-caret')).toHaveCount(0);
+  await expect(desktop.getByRole('textbox', { name: 'Terminal command' })).toHaveCSS('caret-color', 'rgb(255, 255, 255)');
   await expect(orion.getByRole('link', { name: 'Full case study' })).toHaveAttribute('href', '/work/orion/');
   await desktop.getByRole('button', { name: 'Open OneCode', exact: true }).click();
   const onecode = desktop.getByRole('region', { name: 'OneCode', exact: true });

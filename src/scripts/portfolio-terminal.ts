@@ -4,6 +4,19 @@ export function initPortfolioTerminal(desktop: HTMLElement, openProject: (id: st
   const input = desktop.querySelector<HTMLInputElement>('#terminal-command');
   const output = desktop.querySelector<HTMLElement>('[data-terminal-output]');
   if (!form || !input || !output) return;
+  const scroller = output.parentElement!;
+  const compact = matchMedia('(max-width: 800px), (max-height: 600px) and (pointer: coarse)');
+  let revealFrame = 0;
+  const revealPrompt = () => {
+    cancelAnimationFrame(revealFrame);
+    revealFrame = requestAnimationFrame(() => {
+      if (!compact.matches || !form.getClientRects().length) return;
+      // Scroll only the terminal pane. Focusing/scrollIntoView here would open
+      // the phone keyboard or pan the page when merely switching apps.
+      scroller.scrollTop = scroller.scrollHeight;
+    });
+  };
+  input.addEventListener('focus', revealPrompt);
   // The same rendered folder controls own both discovery and the open allowlist.
   const projects = [...desktop.querySelectorAll<HTMLButtonElement>('.workstation-folders [data-open]')]
     .map(button => button.dataset.open!);
@@ -32,7 +45,6 @@ export function initPortfolioTerminal(desktop: HTMLElement, openProject: (id: st
     line.textContent = text;
     output.append(line);
     while (output.childElementCount > 200) output.firstElementChild!.remove();
-    const scroller = output.parentElement!;
     scroller.scrollTop = scroller.scrollHeight;
   };
 
@@ -100,4 +112,5 @@ export function initPortfolioTerminal(desktop: HTMLElement, openProject: (id: st
     }
     input.focus({ preventScroll: true });
   });
+  return revealPrompt;
 }

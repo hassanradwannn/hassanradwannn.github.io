@@ -8,14 +8,11 @@ export function initWorkstation() {
   const panel = desktop.querySelector<HTMLElement>('.workstation-screen')!;
   const area = desktop.querySelector<HTMLElement>('.workstation-windows')!;
   const exit = desktop.querySelector<HTMLButtonElement>('[data-exit]')!;
-  const splitButton = desktop.querySelector<HTMLButtonElement>('[data-split]')!;
   const windows = new Map<string, HTMLElement>();
   const tasks = new Map([...desktop.querySelectorAll<HTMLButtonElement>('[data-task]')].map(task => [task.dataset.task!, task]));
   const openers = new Map([...desktop.querySelectorAll<HTMLButtonElement>('[data-open]')].map(button => [button.dataset.open!, button]));
   const compact = matchMedia('(max-width: 800px), (max-height: 600px) and (pointer: coarse)');
   let stack: string[] = [];
-  let panes: string[] = [];
-  let split = false;
 
   const move = (window: HTMLElement, x: number, y: number) => {
     window.style.left = `${Math.max(0, Math.min(x, area.clientWidth - window.offsetWidth - 6))}px`;
@@ -28,7 +25,7 @@ export function initWorkstation() {
     window.style.height = `${Math.min(maxHeight, Math.max(Math.min(165, maxHeight), height))}px`;
   };
   const place = (window: HTMLElement) => {
-    // Compact panes use CSS geometry. Never overwrite a saved desktop rectangle.
+    // Compact apps use CSS geometry. Never overwrite a saved desktop rectangle.
     if (compact.matches) return;
     if (window.style.width) size(window, window.offsetWidth, window.offsetHeight);
     if (!window.dataset.placed) {
@@ -39,37 +36,23 @@ export function initWorkstation() {
   };
   const syncWindows = () => {
     const active = stack.at(-1);
-    area.dataset.split = String(compact.matches && split);
-    splitButton.disabled = stack.length < 2;
-    splitButton.setAttribute('aria-pressed', String(split));
     windows.forEach((window, id) => {
       const index = stack.indexOf(id);
-      window.hidden = index < 0 || (compact.matches && !panes.includes(id));
+      window.hidden = index < 0 || (compact.matches && id !== active);
       window.style.zIndex = String(index + 1);
-      window.style.order = String(compact.matches ? panes.indexOf(id) : 0);
       window.dataset.active = String(id === active);
       const task = tasks.get(id)!;
       task.hidden = index < 0;
-      task.dataset.visible = String(!window.hidden);
       task.setAttribute('aria-pressed', String(id === active));
       const handle = window.querySelector<HTMLButtonElement>('.desk-handle')!;
-      handle.setAttribute('aria-label', compact.matches ? `Focus ${task.textContent} pane: ${handle.textContent!.trim()}` : handle.dataset.moveLabel!);
-      handle.setAttribute('aria-describedby', compact.matches ? 'window-pane-help' : 'window-move-help');
+      handle.setAttribute('aria-label', compact.matches ? `Focus ${task.textContent} app: ${handle.textContent!.trim()}` : handle.dataset.moveLabel!);
+      handle.setAttribute('aria-describedby', compact.matches ? 'window-app-help' : 'window-move-help');
     });
-  };
-  const showPane = (id: string) => {
-    if (!compact.matches) return;
-    if (!split) panes = [id];
-    else if (!panes.includes(id)) {
-      // Keep the other pane in place; background apps replace only the focused slot.
-      const slot = Math.max(0, panes.indexOf(stack.at(-1)!));
-      panes[slot] = id;
-    }
   };
   const raise = (id: string, focus = false) => {
     const window = windows.get(id);
     if (!window) return;
-    showPane(id);
+    const changed = stack.at(-1) !== id;
     stack = stack.filter(key => key !== id);
     stack.push(id);
     // Re-number instead of growing z-index indefinitely (particles stay above all windows).
@@ -78,18 +61,14 @@ export function initWorkstation() {
       window.focus({ preventScroll: true });
       tasks.get(id)!.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     }
+    if (id === 'terminal' && (changed || focus)) revealTerminal?.();
   };
   const close = (id: string) => {
     const window = windows.get(id);
     if (!window) return;
-    const survivor = split && panes.includes(id) ? panes.find(key => key !== id) : undefined;
-    if (panes.includes(id)) {
-      split = false;
-      panes = survivor ? [survivor] : [];
-    }
     if (id === 'terminal') openers.get(id)!.hidden = false;
     stack = stack.filter(key => key !== id);
-    const next = (compact.matches && survivor) || stack.at(-1);
+    const next = stack.at(-1);
     if (next) raise(next, true);
     else {
       syncWindows();
@@ -190,31 +169,43 @@ export function initWorkstation() {
     raise(id, true);
   };
   register(area.querySelector<HTMLElement>('[data-window="terminal"]')!);
-  initPortfolioTerminal(desktop, open);
+  const revealTerminal = initPortfolioTerminal(desktop, open);
+  const syncViewport = () => {
+    if (!desktop.open || !compact.matches) {
+      desktop.style.removeProperty('--workstation-viewport-height');
+      desktop.style.removeProperty('--workstation-viewport-top');
+      desktop.removeAttribute('data-short-viewport');
+      return;
+    }
+    // iOS keyboards shrink/pan the visual viewport without resizing 100dvh.
+    const height = window.visualViewport?.height || window.innerHeight;
+    desktop.style.setProperty('--workstation-viewport-height', `${height}px`);
+    desktop.style.setProperty('--workstation-viewport-top', `${window.visualViewport?.offsetTop || 0}px`);
+    desktop.toggleAttribute('data-short-viewport', height <= 450);
+    revealTerminal?.();
+  };
+  window.addEventListener('resize', syncViewport);
+  window.visualViewport?.addEventListener('resize', syncViewport);
+  window.visualViewport?.addEventListener('scroll', syncViewport);
   raise('terminal');
   openers.forEach((button, id) => button.addEventListener('click', () => open(id)));
   tasks.forEach((button, id) => button.addEventListener('click', () => raise(id, true)));
-  splitButton.addEventListener('click', () => {
-    const active = stack.at(-1);
-    if (!compact.matches || stack.length < 2 || !active) return;
-    split = !split;
-    panes = split ? [active, stack.at(-2)!] : [active];
-    syncWindows();
-  });
   compact.addEventListener('change', () => {
     const active = stack.at(-1);
-    if (active) showPane(active);
     syncWindows();
+    syncViewport();
     if (!desktop.open) return;
     stack.forEach(id => place(windows.get(id)!));
     const focused = document.activeElement;
-    // Resize grips / Split disappear at the breakpoint. Keep keyboard focus in an app.
+    // Resize grips disappear at the breakpoint. Keep keyboard focus in an app.
     if (active && (!focused || focused === document.body || focused === desktop || !focused.getClientRects().length)) {
       windows.get(active)!.focus({ preventScroll: true });
     }
   });
   new ResizeObserver(() => {
-    if (desktop.open) windows.forEach(window => { if (!window.hidden) place(window); });
+    if (!desktop.open) return;
+    windows.forEach(window => { if (!window.hidden) place(window); });
+    revealTerminal?.();
   }).observe(area);
 
   const assembly = createPixelAssembly(desktop, panel, (expanded, state) => {
@@ -225,6 +216,7 @@ export function initWorkstation() {
     panel.inert = !expanded;
     if (expanded && !desktop.open) {
       desktop.showModal();
+      syncViewport();
       windows.forEach(window => { if (!window.hidden) place(window); });
       exit.focus({ preventScroll: true });
     }

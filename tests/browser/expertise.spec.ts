@@ -101,6 +101,12 @@ test('canvas and native fallback share a light stroke without resizing the ticke
   expect(await ticker.locator('.ticker-viewport').boundingBox()).toEqual(fallback);
 });
 
+test('ticker initializes without waiting for unrelated web fonts', async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(document.fonts, 'ready', { get: () => new Promise(() => {}) }));
+  await page.goto('/', { waitUntil: 'domcontentloaded' });
+  await expect(page.locator('.ticker-viewport')).toHaveAttribute('data-animated', '', { timeout: 1500 });
+});
+
 test('pixel stream holds a complete pair still for two seconds before sliding', async ({ page }) => {
   const ticker = await openTicker(page);
   const canvas = ticker.locator('canvas');
