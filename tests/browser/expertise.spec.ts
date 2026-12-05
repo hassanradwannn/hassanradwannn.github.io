@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 
-test('the workstation rotates two stacks left with pixel clipping and can pause', async ({ page }) => {
+test('the workstation rotates two stacks left with pixel clipping and no pause button', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.install();
   await page.goto('/');
@@ -11,18 +11,20 @@ test('the workstation rotates two stacks left with pixel clipping and can pause'
   await page.clock.runFor(3950);
   const outgoing = ticker.locator('[data-exiting]');
   await expect(outgoing).toHaveCount(1);
-  await expect.poll(() => outgoing.evaluate(el => new DOMMatrix(getComputedStyle(el).transform).m41), { intervals: [20, 30, 50], timeout: 400 }).toBeLessThan(0);
-  const motion = await outgoing.evaluate(el => { const css = getComputedStyle(el); return [new DOMMatrix(css.transform).m41, css.clipPath]; });
-  expect(Number(motion[0])).toBeLessThan(0);
-  expect(motion[1]).toContain('polygon');
+  await expect.poll(() => outgoing.evaluate(el => parseFloat(getComputedStyle(el).translate)), { intervals: [20, 30, 50], timeout: 400 }).toBeLessThan(0);
+  await expect(ticker.locator('.ticker-viewport')).toHaveCSS('clip-path', /polygon/);
+  const gap = await ticker.evaluate(el => {
+    const outgoing = el.querySelector('[data-exiting]')!.getBoundingClientRect();
+    const incoming = el.querySelector('[data-current]')!.getBoundingClientRect();
+    return incoming.left - outgoing.right;
+  });
+  expect(Math.abs(gap)).toBeLessThan(1);
   await page.clock.runFor(550);
   await expect(active).not.toHaveText(first);
   await expect(ticker.locator('li:visible')).toHaveCount(2);
-  const pause = page.getByRole('button', {name: 'Pause expertise ticker'});
-  await pause.click();
-  const held = await active.innerText();
-  await page.clock.runFor(8500);
-  expect(await active.innerText()).toBe(held);
+  await expect(page.getByRole('button', {name: /pause expertise ticker/i})).toHaveCount(0);
+  await page.getByRole('button', {name: 'Next expertise pair'}).click();
+  await expect(active).toContainText('FastAPI');
   await expect(page.locator('#portfolio-desktop')).toBeHidden();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

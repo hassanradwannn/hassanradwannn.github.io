@@ -14,7 +14,6 @@ const pairs = [
     </ul>)}
   </div>
   <div class="ticker-controls" hidden>
-    <button type="button" data-play aria-label="Pause expertise ticker"><span aria-hidden="true">Ⅱ</span></button>
     <button type="button" data-next aria-label="Next expertise pair"><span aria-hidden="true">›</span></button>
   </div>
 </section>
@@ -23,35 +22,21 @@ const pairs = [
   for (const ticker of document.querySelectorAll<HTMLElement>('.expertise-ticker')) {
     const pairs = [...ticker.querySelectorAll('ul')];
     const controls = ticker.querySelector<HTMLElement>('.ticker-controls')!;
-    const play = ticker.querySelector<HTMLButtonElement>('[data-play]')!;
+    const viewport = ticker.querySelector<HTMLElement>('.ticker-viewport')!;
     const next = ticker.querySelector<HTMLButtonElement>('[data-next]')!;
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     let current = 0;
-    let paused = false;
+    let hovering = false;
     let timer: number | undefined;
     let finish: (() => void) | undefined;
 
-    // Each horizontal band has its own square-edged cut, staggered like a pixel wipe.
-    const stagger = [2, 0, 3, 1, 4, 0, 2, 1];
-    const frames = (entering: boolean) => Array.from({ length: 13 }, (_, i) => {
-      const step = entering ? 12 - i : i;
-      const edge = stagger.map((lag, row) => {
-        const x = Math.round(Math.max(0, Math.min(1, (step - lag) / 8)) * 100);
-        const cut = entering ? 100 - x : x;
-        return `${cut}% ${row * 12.5}%, ${cut}% ${(row + 1) * 12.5}%`;
-      });
-      return {
-        transform: `translateX(${step * (entering ? 8 : -8)}%)`,
-        clipPath: `polygon(${entering ? '0' : '100%'} 0, ${edge.join(', ')}, ${entering ? '0' : '100%'} 100%)`,
-        easing: 'steps(1, end)',
-      };
-    });
-    const enterFrames = frames(true);
-    const exitFrames = frames(false);
+    // Keep both panels on the same conveyor; only the fixed viewport edges pixelate.
+    const edgeMask = 'polygon(0 0,100% 0,100% 12.5%,calc(100% - 4px) 12.5%,calc(100% - 4px) 25%,100% 25%,100% 37.5%,calc(100% - 8px) 37.5%,calc(100% - 8px) 50%,100% 50%,100% 62.5%,calc(100% - 4px) 62.5%,calc(100% - 4px) 75%,100% 75%,100% 100%,0 100%,0 87.5%,4px 87.5%,4px 75%,0 75%,0 62.5%,8px 62.5%,8px 50%,0 50%,0 37.5%,4px 37.5%,4px 25%,0 25%)';
+    const options: KeyframeAnimationOptions = { duration: 560, easing: 'steps(24, end)', fill: 'both' };
 
     function schedule() {
       window.clearTimeout(timer);
-      if (!paused && !reduced.matches && !document.hidden) timer = window.setTimeout(advance, 3800);
+      if (!hovering && !ticker.matches(':focus-within') && !reduced.matches && !document.hidden) timer = window.setTimeout(advance, 3800);
     }
 
     function advance() {
@@ -68,13 +53,16 @@ const pairs = [
       } else {
         outgoing.setAttribute('data-exiting', '');
         outgoing.setAttribute('aria-hidden', 'true');
-        const exit = outgoing.animate(exitFrames, { duration: 480, fill: 'both' });
-        const enter = incoming.animate(enterFrames, { duration: 480, fill: 'both' });
+        viewport.style.clipPath = edgeMask;
+        const exit = outgoing.animate([{ translate: '0' }, { translate: '-100%' }], options);
+        const enter = incoming.animate([{ translate: '100%' }, { translate: '0' }], options);
+        exit.startTime = enter.startTime = document.timeline.currentTime;
         finish = () => {
           finish = undefined;
           outgoing.hidden = true;
           outgoing.removeAttribute('data-exiting');
           outgoing.removeAttribute('aria-hidden');
+          viewport.style.removeProperty('clip-path');
           exit.cancel();
           enter.cancel();
         };
@@ -84,16 +72,12 @@ const pairs = [
     }
 
     next.addEventListener('click', advance);
-    play.addEventListener('click', () => {
-      paused = !paused;
-      if (paused) finish?.();
-      play.setAttribute('aria-label', paused ? 'Resume expertise ticker' : 'Pause expertise ticker');
-      play.firstElementChild!.textContent = paused ? '▶' : 'Ⅱ';
-      schedule();
-    });
+    ticker.addEventListener('pointerenter', event => { if (event.pointerType === 'mouse') { hovering = true; schedule(); } });
+    ticker.addEventListener('pointerleave', () => { hovering = false; schedule(); });
+    ticker.addEventListener('focusin', schedule);
+    ticker.addEventListener('focusout', () => queueMicrotask(schedule));
     function syncMotion() {
       if (reduced.matches) finish?.();
-      play.hidden = reduced.matches;
       schedule();
     }
     reduced.addEventListener('change', syncMotion);
