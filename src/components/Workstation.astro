@@ -1,3 +1,8 @@
+---
+import WorkstationDesktop from './WorkstationDesktop.astro';
+---
+<div class="workstation">
+<a class="workstation-launcher" href="/work/" aria-label="Open portfolio desktop" aria-controls="portfolio-desktop" aria-haspopup="dialog">
 <!-- Workstation markup and artwork retained from the approved design study. -->
 <div class="desktop">
   <div class="window">
@@ -13,14 +18,29 @@
         <path d="M21 106h117l12 17H8z"/>
         <path d="M27 112h104M23 118h112" stroke-dasharray="5 3"/>
       </svg>
+      <svg class="workstation-cursor" viewBox="-8 -8 40 40" aria-hidden="true" shape-rendering="crispEdges">
+        <path d="M2 2v18l5-5 4 7 4-2-4-7h8z" fill="black" stroke="white" stroke-width="2"/>
+        <path class="click-rays" d="M1-2v-4M-2 1h-4M5-2l3-3M-1 6l-3 3" stroke="black" stroke-width="2" fill="none"/>
+      </svg>
       <div class="fileline"><span>01 / Software</span><span>Java · Desktop</span></div>
       <div class="fileline" style="margin-top:13px"><span>02 / Racing &amp; simulation</span><span>ASURT · CARLA · ROS 2</span></div>
     </div>
   </div>
   <div class="desklabel">BUILT TO BE OPENED. NOT JUST LOOKED AT.</div>
 </div>
+</a>
+<WorkstationDesktop />
+</div>
 
 <style>
+  .workstation { min-width: 0; }
+  .workstation-launcher { display: block; color: #000; text-decoration: none; }
+  .windowbody { position: relative; }
+  .workstation-cursor { position: absolute; pointer-events: none; width: 40px; top: 95px; left: calc(50% + 13px); animation: workstation-click 3.4s steps(4, end) infinite; }
+  .click-rays { animation: workstation-rays 3.4s steps(1, end) infinite; opacity: 0; }
+  @keyframes workstation-click { 0%, 100% { transform: translate(45px, 30px); } 35%, 65% { transform: translate(0, 0); } 50% { transform: translate(1px, 2px); } }
+  @keyframes workstation-rays { 0%, 44%, 57%, 100% { opacity: 0; } 45%, 56% { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .workstation-cursor, .click-rays { animation: none; } }
   /* Exact approved desktop treatment; local scope isolates the site's window styles. */
   .desktop { background-image: radial-gradient(#000 .7px, transparent .7px); background-size: 4px 4px; padding: 29px 22px 32px; border: 1px solid; position: relative; font-family: 'Courier New', monospace; line-height: normal; min-width: 0; }
   .window { border: 2px solid; background: #fff; box-shadow: 7px 7px #000; }

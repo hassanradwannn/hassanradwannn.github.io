@@ -1,0 +1,157 @@
+import { createPixelAssembly } from './pixel-assembly';
+
+export function initWorkstation() {
+  const desktop = document.querySelector<HTMLDialogElement>('#portfolio-desktop');
+  const launcher = document.querySelector<HTMLAnchorElement>('.workstation-launcher');
+  if (!desktop || !launcher || typeof desktop.showModal !== 'function') return;
+  const panel = desktop.querySelector<HTMLElement>('.workstation-screen')!;
+  const area = desktop.querySelector<HTMLElement>('.workstation-windows')!;
+  const exit = desktop.querySelector<HTMLButtonElement>('[data-exit]')!;
+  const windows = new Map<string, HTMLElement>();
+  const tasks = new Map([...desktop.querySelectorAll<HTMLButtonElement>('[data-task]')].map(task => [task.dataset.task!, task]));
+  const openers = new Map([...desktop.querySelectorAll<HTMLButtonElement>('[data-open]')].map(button => [button.dataset.open!, button]));
+  let stack: string[] = [];
+  let previousOverflow = '';
+
+  const move = (window: HTMLElement, x: number, y: number) => {
+    window.style.left = `${Math.max(0, Math.min(x, area.clientWidth - window.offsetWidth - 6))}px`;
+    window.style.top = `${Math.max(0, Math.min(y, area.clientHeight - window.offsetHeight - 6))}px`;
+  };
+  const place = (window: HTMLElement) => {
+    if (!window.dataset.placed) {
+      const offset = window.dataset.window === 'terminal' ? 0 : (stack.length % 4) * 22 - 44;
+      move(window, (area.clientWidth - window.offsetWidth) / 2 + offset, (area.clientHeight - window.offsetHeight) / 2 + offset);
+      window.dataset.placed = 'true';
+    } else move(window, parseFloat(window.style.left) || 0, parseFloat(window.style.top) || 0);
+  };
+  const raise = (id: string, focus = false) => {
+    const window = windows.get(id);
+    if (!window || window.hidden) return;
+    stack = stack.filter(key => key !== id);
+    stack.push(id);
+    // Re-number instead of growing z-index indefinitely (particles stay above all windows).
+    stack.forEach((key, index) => {
+      const item = windows.get(key)!;
+      item.style.zIndex = String(index + 1);
+      item.dataset.active = String(key === id);
+      tasks.get(key)!.setAttribute('aria-pressed', String(key === id));
+    });
+    if (focus) {
+      window.focus({ preventScroll: true });
+      tasks.get(id)!.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+  };
+  const close = (id: string) => {
+    const window = windows.get(id);
+    if (!window) return;
+    window.hidden = true;
+    window.dataset.active = 'false';
+    const task = tasks.get(id)!;
+    task.hidden = true;
+    task.setAttribute('aria-pressed', 'false');
+    if (id === 'terminal') openers.get(id)!.hidden = false;
+    stack = stack.filter(key => key !== id);
+    const next = stack.at(-1);
+    if (next) raise(next, true);
+    else openers.get(id)?.focus({ preventScroll: true });
+  };
+  const register = (window: HTMLElement) => {
+    const id = window.dataset.window!;
+    windows.set(id, window);
+    const handle = window.querySelector<HTMLButtonElement>('.desk-handle')!;
+    window.querySelector('[data-close]')!.addEventListener('click', () => close(id));
+    window.addEventListener('pointerdown', () => raise(id));
+    window.addEventListener('focusin', () => raise(id));
+    let drag: { pointer: number; x: number; y: number; left: number; top: number } | undefined;
+    handle.addEventListener('pointerdown', event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      event.preventDefault();
+      handle.focus({ preventScroll: true });
+      drag = { pointer: event.pointerId, x: event.clientX, y: event.clientY, left: parseFloat(window.style.left) || 0, top: parseFloat(window.style.top) || 0 };
+      handle.setPointerCapture(event.pointerId);
+    });
+    handle.addEventListener('pointermove', event => {
+      if (!drag || drag.pointer !== event.pointerId) return;
+      move(window, drag.left + event.clientX - drag.x, drag.top + event.clientY - drag.y);
+    });
+    const release = () => { drag = undefined; };
+    handle.addEventListener('pointerup', release);
+    handle.addEventListener('pointercancel', release);
+    handle.addEventListener('lostpointercapture', release);
+    handle.addEventListener('keydown', event => {
+      const delta: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+      if (!delta[event.key]) return;
+      event.preventDefault();
+      const [x, y] = delta[event.key];
+      const step = event.shiftKey ? 40 : 10;
+      move(window, (parseFloat(window.style.left) || 0) + x * step, (parseFloat(window.style.top) || 0) + y * step);
+    });
+  };
+  const open = (id: string) => {
+    let window = windows.get(id);
+    if (!window) {
+      const template = [...desktop.querySelectorAll<HTMLTemplateElement>('template[data-project]')].find(template => template.dataset.project === id);
+      if (!template) return;
+      window = template.content.firstElementChild!.cloneNode(true) as HTMLElement;
+      // Markdown/gallery IDs are local to a case study. Namespace the instantiated
+      // copy so concurrently open files never steal each other's accessible labels.
+      const ids = new Map([...window.querySelectorAll<HTMLElement>('[id]')].map(element => [element.id, `desktop-${id}-${element.id}`]));
+      window.querySelectorAll<HTMLElement>('[id]').forEach(element => { element.id = ids.get(element.id)!; });
+      [window, ...window.querySelectorAll<HTMLElement>('[aria-labelledby], [aria-describedby]')].forEach(element => {
+        for (const attribute of ['aria-labelledby', 'aria-describedby']) {
+          const value = element.getAttribute(attribute);
+          if (value) element.setAttribute(attribute, value.split(' ').map(key => ids.get(key) || key).join(' '));
+        }
+      });
+      window.querySelectorAll<HTMLAnchorElement>('a[href^="#"]').forEach(link => {
+        const target = ids.get(link.hash.slice(1));
+        if (target) link.hash = target;
+      });
+      area.append(window);
+      register(window);
+    }
+    window.hidden = false;
+    if (id === 'terminal') openers.get(id)!.hidden = true;
+    tasks.get(id)!.hidden = false;
+    place(window);
+    raise(id, true);
+  };
+  register(area.querySelector<HTMLElement>('[data-window="terminal"]')!);
+  raise('terminal');
+  openers.forEach((button, id) => button.addEventListener('click', () => open(id)));
+  tasks.forEach((button, id) => button.addEventListener('click', () => raise(id, true)));
+  new ResizeObserver(() => {
+    if (desktop.open) windows.forEach(window => { if (!window.hidden) place(window); });
+  }).observe(area);
+
+  const assembly = createPixelAssembly(desktop, panel, (expanded, state) => {
+    desktop.dataset.state = state;
+    launcher.setAttribute('aria-expanded', String(expanded));
+    panel.inert = !expanded;
+    if (expanded && !desktop.open) {
+      previousOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+      desktop.showModal();
+      windows.forEach(window => { if (!window.hidden) place(window); });
+      exit.focus({ preventScroll: true });
+    }
+    if (state === 'closed' && desktop.open) {
+      desktop.close();
+      document.body.style.overflow = previousOverflow;
+      launcher.focus({ preventScroll: true });
+    }
+  }, 'workstation-pixels');
+  launcher.addEventListener('click', event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    assembly.setExpanded(true);
+  });
+  launcher.addEventListener('keydown', event => { if (event.key === ' ') { event.preventDefault(); assembly.setExpanded(true); } });
+  exit.addEventListener('click', () => assembly.setExpanded(false));
+  desktop.addEventListener('cancel', event => {
+    event.preventDefault();
+    const active = stack.at(-1);
+    if (active && active !== 'terminal') close(active);
+    else assembly.setExpanded(false);
+  });
+}

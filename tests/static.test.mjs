@@ -116,7 +116,12 @@ test('every page ships complete static content, canonical metadata and a local s
     assert.match(html, /rel="canonical" href="https:\/\/hassanradwan\.me\//);
     assert.match(html, /property="og:image" content="https:\/\/hassanradwan\.me\/social.png"/);
     assert.match(html, /<meta name="description" content="[^"]+"/);
-    assert.doesNotMatch(html, /<script\b[^>]*\bsrc=/, 'no client application runtime is needed');
+    assert.doesNotMatch(html, /<astro-island\b|client:load|client:only/, 'content must not require a hydrated application');
+    for (const [script, source] of html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"[^>]*>/g)) {
+      assert.match(script, /type="module"/, 'progressive enhancements are native modules');
+      assert.match(source, /^\/_astro\/[\w.-]+\.js$/, 'enhancements are local static build assets');
+      assert.ok(readFileSync(join(site, source.slice(1))).length > 0);
+    }
     assert.doesNotMatch(html, /Chartyflow|coming soon|TODO|lorem ipsum/i);
     assert.doesNotMatch(html, /(?:F:|E:)\/|127\.0\.0\.1|100\.\d+\.\d+\.\d+|(?:secret|token|password)\s*[:=]/i);
   }
