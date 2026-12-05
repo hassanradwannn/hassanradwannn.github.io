@@ -1,17 +1,17 @@
 {
   "/images/onecode/01-onecode-workspace.png": {
     "src": "/images/onecode/01-onecode-workspace-1440-86adb1507b.webp",
-    "srcset": "/images/onecode/01-onecode-workspace-480-2a12b1f55c.webp 480w, /images/onecode/01-onecode-workspace-800-5d3644ad14.webp 800w, /images/onecode/01-onecode-workspace-1440-86adb1507b.webp 1440w",
+    "srcset": "/images/onecode/01-onecode-workspace-480-2171d41b60.webp 480w, /images/onecode/01-onecode-workspace-800-e85bc4c973.webp 800w, /images/onecode/01-onecode-workspace-1440-86adb1507b.webp 1440w",
     "variants": [
       {
-        "src": "/images/onecode/01-onecode-workspace-480-2a12b1f55c.webp",
+        "src": "/images/onecode/01-onecode-workspace-480-2171d41b60.webp",
         "width": 480,
-        "bytes": 40402
+        "bytes": 10182
       },
       {
-        "src": "/images/onecode/01-onecode-workspace-800-5d3644ad14.webp",
+        "src": "/images/onecode/01-onecode-workspace-800-e85bc4c973.webp",
         "width": 800,
-        "bytes": 105790
+        "bytes": 22472
       },
       {
         "src": "/images/onecode/01-onecode-workspace-1440-86adb1507b.webp",
@@ -23,17 +23,17 @@
   },
   "/images/onecode/02-onecode-model-picker.png": {
     "src": "/images/onecode/02-onecode-model-picker-1440-618b8c3b3d.webp",
-    "srcset": "/images/onecode/02-onecode-model-picker-480-8c0e9e947e.webp 480w, /images/onecode/02-onecode-model-picker-800-44a87920e7.webp 800w, /images/onecode/02-onecode-model-picker-1440-618b8c3b3d.webp 1440w",
+    "srcset": "/images/onecode/02-onecode-model-picker-480-8aeadde2c1.webp 480w, /images/onecode/02-onecode-model-picker-800-52327a0086.webp 800w, /images/onecode/02-onecode-model-picker-1440-618b8c3b3d.webp 1440w",
     "variants": [
       {
-        "src": "/images/onecode/02-onecode-model-picker-480-8c0e9e947e.webp",
+        "src": "/images/onecode/02-onecode-model-picker-480-8aeadde2c1.webp",
         "width": 480,
-        "bytes": 43290
+        "bytes": 9616
       },
       {
-        "src": "/images/onecode/02-onecode-model-picker-800-44a87920e7.webp",
+        "src": "/images/onecode/02-onecode-model-picker-800-52327a0086.webp",
         "width": 800,
-        "bytes": 120180
+        "bytes": 21314
       },
       {
         "src": "/images/onecode/02-onecode-model-picker-1440-618b8c3b3d.webp",
@@ -45,17 +45,17 @@
   },
   "/images/onecode/03-onecode-permissions.png": {
     "src": "/images/onecode/03-onecode-permissions-1440-d468b1e3cc.webp",
-    "srcset": "/images/onecode/03-onecode-permissions-480-97dd9e58d8.webp 480w, /images/onecode/03-onecode-permissions-800-625ffc40f4.webp 800w, /images/onecode/03-onecode-permissions-1440-d468b1e3cc.webp 1440w",
+    "srcset": "/images/onecode/03-onecode-permissions-480-d0cd1db57d.webp 480w, /images/onecode/03-onecode-permissions-800-157dba801b.webp 800w, /images/onecode/03-onecode-permissions-1440-d468b1e3cc.webp 1440w",
     "variants": [
       {
-        "src": "/images/onecode/03-onecode-permissions-480-97dd9e58d8.webp",
+        "src": "/images/onecode/03-onecode-permissions-480-d0cd1db57d.webp",
         "width": 480,
-        "bytes": 19758
+        "bytes": 6318
       },
       {
-        "src": "/images/onecode/03-onecode-permissions-800-625ffc40f4.webp",
+        "src": "/images/onecode/03-onecode-permissions-800-157dba801b.webp",
         "width": 800,
-        "bytes": 49442
+        "bytes": 13224
       },
       {
         "src": "/images/onecode/03-onecode-permissions-1440-d468b1e3cc.webp",
@@ -162,17 +162,17 @@
   },
   "/images/hotel/01-guest-home.png": {
     "src": "/images/hotel/01-guest-home-976-6e5c46eca4.webp",
-    "srcset": "/images/hotel/01-guest-home-480-396cdd5a49.webp 480w, /images/hotel/01-guest-home-800-1399de5a06.webp 800w, /images/hotel/01-guest-home-976-6e5c46eca4.webp 976w",
+    "srcset": "/images/hotel/01-guest-home-480-0dfa4e356a.webp 480w, /images/hotel/01-guest-home-800-6f705c1807.webp 800w, /images/hotel/01-guest-home-976-6e5c46eca4.webp 976w",
     "variants": [
       {
-        "src": "/images/hotel/01-guest-home-480-396cdd5a49.webp",
+        "src": "/images/hotel/01-guest-home-480-0dfa4e356a.webp",
         "width": 480,
-        "bytes": 27264
+        "bytes": 13234
       },
       {
-        "src": "/images/hotel/01-guest-home-800-1399de5a06.webp",
+        "src": "/images/hotel/01-guest-home-800-6f705c1807.webp",
         "width": 800,
-        "bytes": 60170
+        "bytes": 21792
       },
       {
         "src": "/images/hotel/01-guest-home-976-6e5c46eca4.webp",
@@ -184,7 +184,7 @@
   },
   "/images/hotel/02-room-search-results.png": {
     "src": "/images/hotel/02-room-search-results-1028-c00b87d37e.webp",
-    "srcset": "/images/hotel/02-room-search-results-480-b6b586421b.webp 480w, /images/hotel/02-room-search-results-800-b9b474dce5.webp 800w, /images/hotel/02-room-search-results-1028-c00b87d37e.webp 1028w",
+    "srcset": "/images/hotel/02-room-search-results-480-b6b586421b.webp 480w, /images/hotel/02-room-search-results-800-03470c4aad.webp 800w, /images/hotel/02-room-search-results-1028-c00b87d37e.webp 1028w",
     "variants": [
       {
         "src": "/images/hotel/02-room-search-results-480-b6b586421b.webp",
@@ -192,9 +192,9 @@
         "bytes": 15986
       },
       {
-        "src": "/images/hotel/02-room-search-results-800-b9b474dce5.webp",
+        "src": "/images/hotel/02-room-search-results-800-03470c4aad.webp",
         "width": 800,
-        "bytes": 33714
+        "bytes": 14618
       },
       {
         "src": "/images/hotel/02-room-search-results-1028-c00b87d37e.webp",
@@ -206,12 +206,12 @@
   },
   "/images/hotel/03-reservation-cost-summary.png": {
     "src": "/images/hotel/03-reservation-cost-summary-644-b7e727d791.webp",
-    "srcset": "/images/hotel/03-reservation-cost-summary-480-003944ed8b.webp 480w, /images/hotel/03-reservation-cost-summary-644-b7e727d791.webp 644w",
+    "srcset": "/images/hotel/03-reservation-cost-summary-480-44c455780a.webp 480w, /images/hotel/03-reservation-cost-summary-644-b7e727d791.webp 644w",
     "variants": [
       {
-        "src": "/images/hotel/03-reservation-cost-summary-480-003944ed8b.webp",
+        "src": "/images/hotel/03-reservation-cost-summary-480-44c455780a.webp",
         "width": 480,
-        "bytes": 30714
+        "bytes": 16248
       },
       {
         "src": "/images/hotel/03-reservation-cost-summary-644-b7e727d791.webp",
@@ -223,12 +223,12 @@
   },
   "/images/hotel/04-reservation-details.png": {
     "src": "/images/hotel/04-reservation-details-612-44b339a384.webp",
-    "srcset": "/images/hotel/04-reservation-details-480-928c8c7aac.webp 480w, /images/hotel/04-reservation-details-612-44b339a384.webp 612w",
+    "srcset": "/images/hotel/04-reservation-details-480-88357b49bd.webp 480w, /images/hotel/04-reservation-details-612-44b339a384.webp 612w",
     "variants": [
       {
-        "src": "/images/hotel/04-reservation-details-480-928c8c7aac.webp",
+        "src": "/images/hotel/04-reservation-details-480-88357b49bd.webp",
         "width": 480,
-        "bytes": 28388
+        "bytes": 12732
       },
       {
         "src": "/images/hotel/04-reservation-details-612-44b339a384.webp",
@@ -240,17 +240,17 @@
   },
   "/images/hotel/05-admin-room-inventory.png": {
     "src": "/images/hotel/05-admin-room-inventory-978-db05c2ad5a.webp",
-    "srcset": "/images/hotel/05-admin-room-inventory-480-653f847b90.webp 480w, /images/hotel/05-admin-room-inventory-800-c8b1d252e4.webp 800w, /images/hotel/05-admin-room-inventory-978-db05c2ad5a.webp 978w",
+    "srcset": "/images/hotel/05-admin-room-inventory-480-93f5e2b04c.webp 480w, /images/hotel/05-admin-room-inventory-800-5049ef96b2.webp 800w, /images/hotel/05-admin-room-inventory-978-db05c2ad5a.webp 978w",
     "variants": [
       {
-        "src": "/images/hotel/05-admin-room-inventory-480-653f847b90.webp",
+        "src": "/images/hotel/05-admin-room-inventory-480-93f5e2b04c.webp",
         "width": 480,
-        "bytes": 42944
+        "bytes": 13234
       },
       {
-        "src": "/images/hotel/05-admin-room-inventory-800-c8b1d252e4.webp",
+        "src": "/images/hotel/05-admin-room-inventory-800-5049ef96b2.webp",
         "width": 800,
-        "bytes": 94388
+        "bytes": 31928
       },
       {
         "src": "/images/hotel/05-admin-room-inventory-978-db05c2ad5a.webp",
@@ -262,17 +262,17 @@
   },
   "/images/orion/desktop-dashboard.png": {
     "src": "/images/orion/desktop-dashboard-1519-745ed5b00a.webp",
-    "srcset": "/images/orion/desktop-dashboard-480-53434d4a2e.webp 480w, /images/orion/desktop-dashboard-800-7052b0beda.webp 800w, /images/orion/desktop-dashboard-1519-745ed5b00a.webp 1519w",
+    "srcset": "/images/orion/desktop-dashboard-480-f74cfeb2de.webp 480w, /images/orion/desktop-dashboard-800-8400946732.webp 800w, /images/orion/desktop-dashboard-1519-745ed5b00a.webp 1519w",
     "variants": [
       {
-        "src": "/images/orion/desktop-dashboard-480-53434d4a2e.webp",
+        "src": "/images/orion/desktop-dashboard-480-f74cfeb2de.webp",
         "width": 480,
-        "bytes": 26464
+        "bytes": 8052
       },
       {
-        "src": "/images/orion/desktop-dashboard-800-7052b0beda.webp",
+        "src": "/images/orion/desktop-dashboard-800-8400946732.webp",
         "width": 800,
-        "bytes": 58676
+        "bytes": 18900
       },
       {
         "src": "/images/orion/desktop-dashboard-1519-745ed5b00a.webp",
@@ -296,12 +296,12 @@
   },
   "/images/orion/notch-home.png": {
     "src": "/images/orion/notch-home-520-b959dec9a2.webp",
-    "srcset": "/images/orion/notch-home-480-d0da4fea8e.webp 480w, /images/orion/notch-home-520-b959dec9a2.webp 520w",
+    "srcset": "/images/orion/notch-home-480-8a9893f733.webp 480w, /images/orion/notch-home-520-b959dec9a2.webp 520w",
     "variants": [
       {
-        "src": "/images/orion/notch-home-480-d0da4fea8e.webp",
+        "src": "/images/orion/notch-home-480-8a9893f733.webp",
         "width": 480,
-        "bytes": 31944
+        "bytes": 9866
       },
       {
         "src": "/images/orion/notch-home-520-b959dec9a2.webp",
@@ -330,12 +330,12 @@
   },
   "/images/orion/notch-task-result.png": {
     "src": "/images/orion/notch-task-result-520-83daaa22cd.webp",
-    "srcset": "/images/orion/notch-task-result-480-234fdd6eca.webp 480w, /images/orion/notch-task-result-520-83daaa22cd.webp 520w",
+    "srcset": "/images/orion/notch-task-result-480-c47d853fc1.webp 480w, /images/orion/notch-task-result-520-83daaa22cd.webp 520w",
     "variants": [
       {
-        "src": "/images/orion/notch-task-result-480-234fdd6eca.webp",
+        "src": "/images/orion/notch-task-result-480-c47d853fc1.webp",
         "width": 480,
-        "bytes": 26086
+        "bytes": 7938
       },
       {
         "src": "/images/orion/notch-task-result-520-83daaa22cd.webp",
