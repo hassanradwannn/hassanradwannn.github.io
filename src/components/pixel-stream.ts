@@ -14,7 +14,7 @@ interface Strip {
   panel: number;
 }
 
-function makeStrip(rows: string[][][], width: number, font: string, color: string): Strip {
+function makeStrip(rows: string[][][], width: number, font: string, color: string, strokeWidth: number): Strip {
   const image = document.createElement('canvas');
   const ctx = image.getContext('2d', { willReadFrequently: true });
   if (!ctx) throw new Error('Canvas unavailable');
@@ -24,6 +24,8 @@ function makeStrip(rows: string[][][], width: number, font: string, color: strin
   ctx.font = `${11.5 * SCALE}px ${font}`;
   ctx.textBaseline = 'middle';
   ctx.fillStyle = color;
+  ctx.strokeStyle = color;
+  ctx.lineWidth = strokeWidth * SCALE;
   for (let i = 0; i <= rows.length; i++) {
     rows[i % rows.length].forEach(([label, stack], row) => {
       const y = (27 + row * 45) * SCALE;
@@ -44,7 +46,11 @@ function makeStrip(rows: string[][][], width: number, font: string, color: strin
       const draw = (text: string, x: number, limit: number) => {
         const lines = wrap(text, limit);
         const leading = Math.min(13, 36 / lines.length) * SCALE;
-        lines.forEach((line, index) => ctx.fillText(line, x, y + (index - (lines.length - 1) / 2) * leading, limit));
+        lines.forEach((line, index) => {
+          const baseline = y + (index - (lines.length - 1) / 2) * leading;
+          if (strokeWidth > 0) ctx.strokeText(line, x, baseline, limit);
+          ctx.fillText(line, x, baseline, limit);
+        });
       };
       const fits = leftWidth + rightWidth <= available;
       ctx.textAlign = 'left';
@@ -181,7 +187,7 @@ export async function mountPixelStream(ticker: HTMLElement) {
     }
     try {
       const style = getComputedStyle(ticker);
-      strip = makeStrip(rows, width, style.fontFamily, style.color);
+      strip = makeStrip(rows, width, style.fontFamily, style.color, parseFloat(style.webkitTextStrokeWidth));
       elapsed = 0;
       canvas.width = Math.round(width * SCALE);
       canvas.height = HEIGHT;

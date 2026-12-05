@@ -7,13 +7,14 @@ type Probe = {
   measures: number;
   layouts: number;
   inFrame: boolean;
+  strokes: number[];
 };
 declare global { interface Window { tickerProbe: Probe } }
 
 async function openTicker(page: Page, width = 390) {
   await page.setViewportSize({ width, height: 900 });
   await page.addInitScript(() => {
-    const probe: Probe = window.tickerProbe = { samples: [], readbacks: 0, measures: 0, layouts: 0, inFrame: false };
+    const probe: Probe = window.tickerProbe = { samples: [], readbacks: 0, measures: 0, layouts: 0, inFrame: false, strokes: [] };
     // Trace snapshots also measure nodes. Only count reads during an animation
     // callback; this works for both inline and separately bundled site scripts.
     const bounds = Element.prototype.getBoundingClientRect;
@@ -45,6 +46,11 @@ async function openTicker(page: Page, width = 390) {
       probe.measures++;
       return measure.call(this, text);
     };
+    const stroke = prototype.strokeText;
+    prototype.strokeText = function (...args: Parameters<typeof stroke>) {
+      probe.strokes.push(this.lineWidth);
+      return stroke.apply(this, args);
+    };
   });
   await page.clock.install();
   await page.clock.pauseAt(new Date());
@@ -65,6 +71,35 @@ async function openTicker(page: Page, width = 390) {
   await page.evaluate(() => { window.tickerProbe.layouts = 0; });
   return page.locator('.expertise-ticker');
 }
+
+test('canvas and native fallback share a light stroke without resizing the ticker', async ({ page }) => {
+  const ticker = await openTicker(page);
+  expect(await page.evaluate(() => [...new Set(window.tickerProbe.strokes)])).toEqual([.5]);
+  await expect(ticker.locator('li').first()).toHaveCSS('-webkit-text-stroke-width', '0.25px');
+  await expect(ticker.locator('li').first()).toHaveCSS('font-size', '11.5px');
+  expect((await ticker.locator('.ticker-viewport').boundingBox())!.height).toBe(90);
+  const ink = () => ticker.locator('canvas').evaluate(canvas => {
+    const raster = canvas as HTMLCanvasElement;
+    const data = raster.getContext('2d')!.getImageData(0, 0, raster.width, raster.height).data;
+    let count = 0;
+    for (let i = 3; i < data.length; i += 4) if (data[i]) count++;
+    return count;
+  });
+  const outlined = await ink();
+  await ticker.evaluate(el => { el.style.webkitTextStrokeWidth = '0px'; });
+  for (const width of [400, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.clock.runFor(64);
+  }
+  expect(outlined, 'the cached raster has visibly more ink, not only a CSS declaration').toBeGreaterThan(await ink());
+  await ticker.evaluate(el => { el.style.removeProperty('-webkit-text-stroke-width'); });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(ticker.locator('canvas')).toBeHidden();
+  await expect(ticker.locator('li').first()).toHaveCSS('-webkit-text-stroke-width', '0.25px');
+  const fallback = await ticker.locator('.ticker-viewport').boundingBox();
+  await ticker.evaluate(el => { el.style.webkitTextStrokeWidth = '0px'; });
+  expect(await ticker.locator('.ticker-viewport').boundingBox()).toEqual(fallback);
+});
 
 test('pixel stream holds a complete pair still for two seconds before sliding', async ({ page }) => {
   const ticker = await openTicker(page);
@@ -225,6 +260,7 @@ test('canvas failure retains native static text', async ({ page }) => {
   await expect(ticker.locator('.ticker-viewport')).not.toHaveAttribute('data-animated');
   await expect(ticker.locator('canvas')).toBeHidden();
   await expect(ticker.locator('ul').first()).toContainText('Java · JavaFX · FXML');
+  await expect(ticker.locator('li').first()).toHaveCSS('-webkit-text-stroke-width', '0.25px');
   await expect(ticker.getByRole('listitem')).toHaveCount(8);
 });
 
@@ -237,6 +273,7 @@ test.describe('without JavaScript', () => {
     await expect(ticker.locator('canvas')).toBeHidden();
     await expect(ticker.locator('ul').first().locator('li')).toHaveCount(2);
     await expect(ticker.locator('ul').first()).toContainText('02 / Data & builds');
+    await expect(ticker.locator('li').first()).toHaveCSS('-webkit-text-stroke-width', '0.25px');
     await expect(ticker.getByRole('listitem')).toHaveCount(8);
   });
 });

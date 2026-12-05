@@ -16,7 +16,6 @@ export function initWorkstation() {
   let stack: string[] = [];
   let panes: string[] = [];
   let split = false;
-  let previousOverflow = '';
 
   const move = (window: HTMLElement, x: number, y: number) => {
     window.style.left = `${Math.max(0, Math.min(x, area.clientWidth - window.offsetWidth - 6))}px`;
@@ -221,20 +220,25 @@ export function initWorkstation() {
   const assembly = createPixelAssembly(desktop, panel, (expanded, state) => {
     desktop.dataset.state = state;
     launcher.setAttribute('aria-expanded', String(expanded));
+    // Keep Escape targeted at the dialog while its contents become inert.
+    if (!expanded && desktop.open && panel.contains(document.activeElement)) desktop.focus({ preventScroll: true });
     panel.inert = !expanded;
     if (expanded && !desktop.open) {
-      previousOverflow = document.body.style.overflow;
-      document.body.style.overflow = 'hidden';
       desktop.showModal();
       windows.forEach(window => { if (!window.hidden) place(window); });
       exit.focus({ preventScroll: true });
     }
     if (state === 'closed' && desktop.open) {
       desktop.close();
-      document.body.style.overflow = previousOverflow;
       launcher.focus({ preventScroll: true });
     }
   }, 'workstation-pixels');
+  desktop.addEventListener('close', () => {
+    // Native close can bypass the timeline; ignore queued events after a reopen.
+    if (desktop.open) return;
+    assembly.reset();
+    launcher.focus({ preventScroll: true });
+  });
   launcher.addEventListener('click', event => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();

@@ -112,5 +112,10 @@ export function createPixelAssembly(host: HTMLElement, panel: HTMLElement, onSta
   motion.addEventListener('change', () => { if (motion.matches) settle(); });
   window.addEventListener('resize', () => { if (assembly) settle(); });
   window.addEventListener('pagehide', settle);
-  return { setExpanded, get expanded() { return expanded; } };
+  return {
+    setExpanded,
+    // A native dialog close has already hidden the panel: discard its timeline.
+    reset() { expanded = false; settle(); },
+    get expanded() { return expanded; },
+  };
 }
