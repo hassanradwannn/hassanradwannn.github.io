@@ -153,6 +153,9 @@ test('only real edge ink scatters diagonally; both center rows remain exact rast
   const viewport = ticker.locator('.ticker-viewport');
   await viewport.evaluate(el => { (el as HTMLElement).style.width = '466px'; });
   await page.clock.runFor(32);
+  // ResizeObserver is native, not driven by the mocked RAF clock. Wait for its
+  // strip rebuild before sampling the slide's deterministic reading holds.
+  await expect(ticker.locator('canvas')).toHaveJSProperty('width', 932);
   let left = 0, right = 0, up = 0, down = 0;
   for (const advance of [2110, 400, 700, 3900, 400]) {
     await page.clock.runFor(advance);

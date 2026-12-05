@@ -248,6 +248,7 @@ export function initWorkstation() {
   exit.addEventListener('click', () => assembly.setExpanded(false));
   desktop.addEventListener('cancel', event => {
     event.preventDefault();
+    if (!assembly.expanded) return; // Closing pixels must not dismiss saved projects.
     const active = stack.at(-1);
     if (active && active !== 'terminal') close(active);
     else assembly.setExpanded(false);

@@ -60,8 +60,11 @@ test('native close during pixel transitions cleans up and permits immediate reop
     await launcher.click();
     await page.clock.runFor(state === 'opening' ? 160 : 430);
     if (state === 'closing') {
+      await desktop.getByRole('button', { name: 'Open ORION', exact: true }).click();
       await desktop.getByRole('button', { name: 'Close desktop' }).click();
       await page.clock.runFor(160);
+      await page.keyboard.press('Escape');
+      await expect(desktop.locator('[data-window="orion"]')).toHaveJSProperty('hidden', false);
     }
     await expect(desktop).toHaveAttribute('data-state', state);
     await expect(desktop.locator('canvas')).toHaveCount(1);
