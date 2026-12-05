@@ -1,0 +1,117 @@
+---
+// Group the published project stacks by what they do, not by project name.
+const pairs = [
+  [['Desktop software', 'Java · JavaFX · FXML'], ['Data & builds', 'MySQL · Maven']],
+  [['Driverless simulation', 'ASURT · CARLA · ROS 2'], ['Perception & replay', 'ZED · Velodyne LiDAR · ROS bags']],
+  [['Local AI services', 'Python · FastAPI · SQLite'], ['User interfaces', 'React · TypeScript']],
+  [['Voice interfaces', 'Moonshine · Piper'], ['Agent tooling', 'MCP · Skills · Parallel agents · Tailscale']],
+];
+---
+<section class="expertise-ticker" aria-label="Engineering expertise">
+  <div class="ticker-viewport">
+    {pairs.map((pair, index) => <ul data-current={index === 0 ? '' : undefined} hidden={index !== 0}>
+      {pair.map(([label, stack], row) => <li><span>{String(index * 2 + row + 1).padStart(2, '0')} / {label}</span><span>{stack}</span></li>)}
+    </ul>)}
+  </div>
+  <div class="ticker-controls" hidden>
+    <button type="button" data-play aria-label="Pause expertise ticker"><span aria-hidden="true">Ⅱ</span></button>
+    <button type="button" data-next aria-label="Next expertise pair"><span aria-hidden="true">›</span></button>
+  </div>
+</section>
+
+<script>
+  for (const ticker of document.querySelectorAll<HTMLElement>('.expertise-ticker')) {
+    const pairs = [...ticker.querySelectorAll('ul')];
+    const controls = ticker.querySelector<HTMLElement>('.ticker-controls')!;
+    const play = ticker.querySelector<HTMLButtonElement>('[data-play]')!;
+    const next = ticker.querySelector<HTMLButtonElement>('[data-next]')!;
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    let current = 0;
+    let paused = false;
+    let timer: number | undefined;
+    let finish: (() => void) | undefined;
+
+    // Each horizontal band has its own square-edged cut, staggered like a pixel wipe.
+    const stagger = [2, 0, 3, 1, 4, 0, 2, 1];
+    const frames = (entering: boolean) => Array.from({ length: 13 }, (_, i) => {
+      const step = entering ? 12 - i : i;
+      const edge = stagger.map((lag, row) => {
+        const x = Math.round(Math.max(0, Math.min(1, (step - lag) / 8)) * 100);
+        const cut = entering ? 100 - x : x;
+        return `${cut}% ${row * 12.5}%, ${cut}% ${(row + 1) * 12.5}%`;
+      });
+      return {
+        transform: `translateX(${step * (entering ? 8 : -8)}%)`,
+        clipPath: `polygon(${entering ? '0' : '100%'} 0, ${edge.join(', ')}, ${entering ? '0' : '100%'} 100%)`,
+        easing: 'steps(1, end)',
+      };
+    });
+    const enterFrames = frames(true);
+    const exitFrames = frames(false);
+
+    function schedule() {
+      window.clearTimeout(timer);
+      if (!paused && !reduced.matches && !document.hidden) timer = window.setTimeout(advance, 3800);
+    }
+
+    function advance() {
+      window.clearTimeout(timer);
+      finish?.();
+      const outgoing = pairs[current];
+      current = (current + 1) % pairs.length;
+      const incoming = pairs[current];
+      outgoing.removeAttribute('data-current');
+      incoming.setAttribute('data-current', '');
+      incoming.hidden = false;
+      if (reduced.matches || typeof incoming.animate !== 'function') {
+        outgoing.hidden = true;
+      } else {
+        outgoing.setAttribute('data-exiting', '');
+        outgoing.setAttribute('aria-hidden', 'true');
+        const exit = outgoing.animate(exitFrames, { duration: 480, fill: 'both' });
+        const enter = incoming.animate(enterFrames, { duration: 480, fill: 'both' });
+        finish = () => {
+          finish = undefined;
+          outgoing.hidden = true;
+          outgoing.removeAttribute('data-exiting');
+          outgoing.removeAttribute('aria-hidden');
+          exit.cancel();
+          enter.cancel();
+        };
+        enter.onfinish = () => finish?.();
+      }
+      schedule();
+    }
+
+    next.addEventListener('click', advance);
+    play.addEventListener('click', () => {
+      paused = !paused;
+      if (paused) finish?.();
+      play.setAttribute('aria-label', paused ? 'Resume expertise ticker' : 'Pause expertise ticker');
+      play.firstElementChild!.textContent = paused ? '▶' : 'Ⅱ';
+      schedule();
+    });
+    function syncMotion() {
+      if (reduced.matches) finish?.();
+      play.hidden = reduced.matches;
+      schedule();
+    }
+    reduced.addEventListener('change', syncMotion);
+    document.addEventListener('visibilitychange', schedule);
+    controls.hidden = false;
+    syncMotion();
+  }
+</script>
+
+<style>
+  .ticker-viewport { display: grid; overflow: hidden; }
+  ul { grid-area: 1 / 1; list-style: none; padding: 0; margin: 0; min-width: 0; }
+  li { border-top: 1px solid; padding: 10px 0 7px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 10px; font-size: 11px; line-height: 1.25; min-height: 37px; overflow-wrap: anywhere; }
+  li span:last-child { text-align: right; }
+  .ticker-controls { position: relative; z-index: 1; display: flex; justify-content: flex-end; width: max-content; gap: 5px; margin-left: auto; }
+  [hidden] { display: none; }
+  ul[hidden] { display: block; visibility: hidden; }
+  button { font: bold 15px/1 'Courier New', monospace; width: 32px; height: 27px; border: 1px solid; border-radius: 0; background: #fff; color: #000; cursor: pointer; }
+  button:hover, button:focus-visible { background: #000; color: #fff; }
+  @media (pointer: coarse) { button { width: 44px; height: 44px; } }
+</style>

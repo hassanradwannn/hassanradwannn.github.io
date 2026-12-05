@@ -9,8 +9,9 @@ test('homepage retains the approved Macintosh workstation and current navigation
   const html = readFileSync(join(site, 'index.html'), 'utf8');
   assert.match(html, /hassan \/ workspace/);
   assert.match(html, /BUILT TO BE OPENED\. NOT JUST LOOKED AT\./);
-  assert.match(html, /01 \/ Software/);
-  assert.match(html, /02 \/ Racing &amp; simulation/);
+  assert.match(html, /01 \/ Desktop software/);
+  assert.match(html, /03 \/ Driverless simulation/);
+  assert.match(html, /08 \/ Agent tooling/);
   assert.match(html, /M60 37h7v7h-7zM91 37h7v7h-7z/);
   assert.match(html, /Simulation &amp; Testing with ASURT/);
   assert.equal((html.match(/>Contact me(?: <span|<\/a>)/g) || []).length, 2, 'desktop and mobile contact labels');

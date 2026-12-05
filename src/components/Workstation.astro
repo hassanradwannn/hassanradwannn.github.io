@@ -1,9 +1,10 @@
 ---
+import ExpertiseTicker from './ExpertiseTicker.astro';
 import WorkstationDesktop from './WorkstationDesktop.astro';
 ---
 <div class="workstation">
 <!-- Workstation markup and artwork retained from the approved design study. -->
-<div class="desktop" aria-hidden="true">
+<div class="desktop">
   <div class="window">
     <div class="titlebar"><span>hassan / workspace</span></div>
     <div class="windowbody">
@@ -21,8 +22,7 @@ import WorkstationDesktop from './WorkstationDesktop.astro';
         <path d="M2 2v18l5-5 4 7 4-2-4-7h8z" fill="black" stroke="white" stroke-width="2"/>
         <path class="click-rays" d="M1-2v-4M-2 1h-4M5-2l3-3M-1 6l-3 3" stroke="black" stroke-width="2" fill="none"/>
       </svg>
-      <div class="fileline"><span>01 / Software</span><span>Java · Desktop</span></div>
-      <div class="fileline" style="margin-top:13px"><span>02 / Racing &amp; simulation</span><span>ASURT · CARLA · ROS 2</span></div>
+      <ExpertiseTicker />
     </div>
   </div>
   <div class="desklabel">BUILT TO BE OPENED. NOT JUST LOOKED AT.</div>
@@ -51,11 +51,7 @@ import WorkstationDesktop from './WorkstationDesktop.astro';
   .titlebar:before { content: ''; position: absolute; left: 9px; width: 12px; height: 12px; border: 1px solid; background: #fff; }
   .windowbody { padding: 28px 24px; }
   .computer { display: block; width: 200px; margin: 0 auto 24px; image-rendering: pixelated; }
-  .fileline { border-top: 1px solid; padding: 13px 0 0; display: flex; justify-content: space-between; font-size: 11px; }
   .desklabel { position: absolute; right: 24px; bottom: -12px; background: #000; color: white; padding: 7px 11px; font-size: 10px; }
-  @media (max-width: 1100px) {
-    .fileline { flex-wrap: wrap; gap: 8px 16px; }
-  }
   @media (max-width: 700px) {
     .desktop { width: min(100%, 450px); margin-inline: auto; }
     .desklabel { right: 12px; max-width: calc(100% - 24px); font-size: 9px; }
