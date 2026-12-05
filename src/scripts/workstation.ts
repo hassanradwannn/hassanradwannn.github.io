@@ -7,10 +7,14 @@ export function initWorkstation() {
   const panel = desktop.querySelector<HTMLElement>('.workstation-screen')!;
   const area = desktop.querySelector<HTMLElement>('.workstation-windows')!;
   const exit = desktop.querySelector<HTMLButtonElement>('[data-exit]')!;
+  const splitButton = desktop.querySelector<HTMLButtonElement>('[data-split]')!;
   const windows = new Map<string, HTMLElement>();
   const tasks = new Map([...desktop.querySelectorAll<HTMLButtonElement>('[data-task]')].map(task => [task.dataset.task!, task]));
   const openers = new Map([...desktop.querySelectorAll<HTMLButtonElement>('[data-open]')].map(button => [button.dataset.open!, button]));
+  const compact = matchMedia('(max-width: 800px), (max-height: 600px) and (pointer: coarse)');
   let stack: string[] = [];
+  let panes: string[] = [];
+  let split = false;
   let previousOverflow = '';
 
   const move = (window: HTMLElement, x: number, y: number) => {
@@ -24,6 +28,8 @@ export function initWorkstation() {
     window.style.height = `${Math.min(maxHeight, Math.max(Math.min(165, maxHeight), height))}px`;
   };
   const place = (window: HTMLElement) => {
+    // Compact panes use CSS geometry. Never overwrite a saved desktop rectangle.
+    if (compact.matches) return;
     if (window.style.width) size(window, window.offsetWidth, window.offsetHeight);
     if (!window.dataset.placed) {
       const offset = window.dataset.window === 'terminal' ? 0 : (stack.length % 4) * 22 - 44;
@@ -31,18 +37,43 @@ export function initWorkstation() {
       window.dataset.placed = 'true';
     } else move(window, parseFloat(window.style.left) || 0, parseFloat(window.style.top) || 0);
   };
+  const syncWindows = () => {
+    const active = stack.at(-1);
+    area.dataset.split = String(compact.matches && split);
+    splitButton.disabled = stack.length < 2;
+    splitButton.setAttribute('aria-pressed', String(split));
+    windows.forEach((window, id) => {
+      const index = stack.indexOf(id);
+      window.hidden = index < 0 || (compact.matches && !panes.includes(id));
+      window.style.zIndex = String(index + 1);
+      window.style.order = String(compact.matches ? panes.indexOf(id) : 0);
+      window.dataset.active = String(id === active);
+      const task = tasks.get(id)!;
+      task.hidden = index < 0;
+      task.dataset.visible = String(!window.hidden);
+      task.setAttribute('aria-pressed', String(id === active));
+      const handle = window.querySelector<HTMLButtonElement>('.desk-handle')!;
+      handle.setAttribute('aria-label', compact.matches ? `Focus ${task.textContent} pane` : handle.dataset.moveLabel!);
+      handle.setAttribute('aria-describedby', compact.matches ? 'window-pane-help' : 'window-move-help');
+    });
+  };
+  const showPane = (id: string) => {
+    if (!compact.matches) return;
+    if (!split) panes = [id];
+    else if (!panes.includes(id)) {
+      // Keep the other pane in place; background apps replace only the focused slot.
+      const slot = Math.max(0, panes.indexOf(stack.at(-1)!));
+      panes[slot] = id;
+    }
+  };
   const raise = (id: string, focus = false) => {
     const window = windows.get(id);
-    if (!window || window.hidden) return;
+    if (!window) return;
+    showPane(id);
     stack = stack.filter(key => key !== id);
     stack.push(id);
     // Re-number instead of growing z-index indefinitely (particles stay above all windows).
-    stack.forEach((key, index) => {
-      const item = windows.get(key)!;
-      item.style.zIndex = String(index + 1);
-      item.dataset.active = String(key === id);
-      tasks.get(key)!.setAttribute('aria-pressed', String(key === id));
-    });
+    syncWindows();
     if (focus) {
       window.focus({ preventScroll: true });
       tasks.get(id)!.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -51,36 +82,41 @@ export function initWorkstation() {
   const close = (id: string) => {
     const window = windows.get(id);
     if (!window) return;
-    window.hidden = true;
-    window.dataset.active = 'false';
-    const task = tasks.get(id)!;
-    task.hidden = true;
-    task.setAttribute('aria-pressed', 'false');
+    const survivor = split && panes.includes(id) ? panes.find(key => key !== id) : undefined;
+    if (panes.includes(id)) {
+      split = false;
+      panes = survivor ? [survivor] : [];
+    }
     if (id === 'terminal') openers.get(id)!.hidden = false;
     stack = stack.filter(key => key !== id);
-    const next = stack.at(-1);
+    const next = (compact.matches && survivor) || stack.at(-1);
     if (next) raise(next, true);
-    else openers.get(id)?.focus({ preventScroll: true });
+    else {
+      syncWindows();
+      openers.get(id)?.focus({ preventScroll: true });
+    }
   };
   const register = (window: HTMLElement) => {
     const id = window.dataset.window!;
     windows.set(id, window);
     const handle = window.querySelector<HTMLButtonElement>('.desk-handle')!;
+    handle.dataset.moveLabel = handle.getAttribute('aria-label')!;
     const grip = window.querySelector<HTMLButtonElement>('.desk-resize')!;
     let resize: { pointer: number; x: number; y: number; w: number; h: number } | undefined;
     const resizeTo = (w: number, h: number) => size(window, w, h, window.offsetLeft, window.offsetTop);
     grip.addEventListener('pointerdown', event => {
-      if (!event.isPrimary || event.button !== 0) return;
+      if (compact.matches || !event.isPrimary || event.button !== 0) return;
       event.preventDefault();
       grip.focus({ preventScroll: true });
       resize = { pointer: event.pointerId, x: event.clientX, y: event.clientY, w: window.offsetWidth, h: window.offsetHeight };
       grip.setPointerCapture(event.pointerId);
     });
     grip.addEventListener('pointermove', event => {
-      if (resize?.pointer === event.pointerId) resizeTo(resize.w + event.clientX - resize.x, resize.h + event.clientY - resize.y);
+      if (!compact.matches && resize?.pointer === event.pointerId) resizeTo(resize.w + event.clientX - resize.x, resize.h + event.clientY - resize.y);
     });
     grip.addEventListener('lostpointercapture', () => { resize = undefined; });
     grip.addEventListener('keydown', event => {
+      if (compact.matches) return;
       const step = event.shiftKey ? 40 : 12;
       const x = event.key === 'ArrowRight' ? step : event.key === 'ArrowLeft' ? -step : 0;
       const y = event.key === 'ArrowDown' ? step : event.key === 'ArrowUp' ? -step : 0;
@@ -93,14 +129,14 @@ export function initWorkstation() {
     window.addEventListener('focusin', () => raise(id));
     let drag: { pointer: number; x: number; y: number; left: number; top: number } | undefined;
     handle.addEventListener('pointerdown', event => {
-      if (!event.isPrimary || event.button !== 0) return;
+      if (compact.matches || !event.isPrimary || event.button !== 0) return;
       event.preventDefault();
       handle.focus({ preventScroll: true });
       drag = { pointer: event.pointerId, x: event.clientX, y: event.clientY, left: parseFloat(window.style.left) || 0, top: parseFloat(window.style.top) || 0 };
       handle.setPointerCapture(event.pointerId);
     });
     handle.addEventListener('pointermove', event => {
-      if (!drag || drag.pointer !== event.pointerId) return;
+      if (compact.matches || !drag || drag.pointer !== event.pointerId) return;
       move(window, drag.left + event.clientX - drag.x, drag.top + event.clientY - drag.y);
     });
     const release = () => { drag = undefined; };
@@ -108,6 +144,7 @@ export function initWorkstation() {
     handle.addEventListener('pointercancel', release);
     handle.addEventListener('lostpointercapture', release);
     handle.addEventListener('keydown', event => {
+      if (compact.matches) return;
       const delta: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
       if (!delta[event.key]) return;
       event.preventDefault();
@@ -156,6 +193,25 @@ export function initWorkstation() {
   raise('terminal');
   openers.forEach((button, id) => button.addEventListener('click', () => open(id)));
   tasks.forEach((button, id) => button.addEventListener('click', () => raise(id, true)));
+  splitButton.addEventListener('click', () => {
+    const active = stack.at(-1);
+    if (!compact.matches || stack.length < 2 || !active) return;
+    split = !split;
+    panes = split ? [active, stack.at(-2)!] : [active];
+    syncWindows();
+  });
+  compact.addEventListener('change', () => {
+    const active = stack.at(-1);
+    if (active) showPane(active);
+    syncWindows();
+    if (!desktop.open) return;
+    stack.forEach(id => place(windows.get(id)!));
+    const focused = document.activeElement;
+    // Resize grips / Split disappear at the breakpoint. Keep keyboard focus in an app.
+    if (active && (!focused || focused === document.body || focused === desktop || !focused.getClientRects().length)) {
+      windows.get(active)!.focus({ preventScroll: true });
+    }
+  });
   new ResizeObserver(() => {
     if (desktop.open) windows.forEach(window => { if (!window.hidden) place(window); });
   }).observe(area);
