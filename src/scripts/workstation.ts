@@ -17,7 +17,14 @@ export function initWorkstation() {
     window.style.left = `${Math.max(0, Math.min(x, area.clientWidth - window.offsetWidth - 6))}px`;
     window.style.top = `${Math.max(0, Math.min(y, area.clientHeight - window.offsetHeight - 6))}px`;
   };
+  const size = (window: HTMLElement, width: number, height: number, left = 0, top = 0) => {
+    const maxWidth = Math.max(1, area.clientWidth - left - 6);
+    const maxHeight = Math.max(1, area.clientHeight - top - 6);
+    window.style.width = `${Math.min(maxWidth, Math.max(Math.min(250, maxWidth), width))}px`;
+    window.style.height = `${Math.min(maxHeight, Math.max(Math.min(165, maxHeight), height))}px`;
+  };
   const place = (window: HTMLElement) => {
+    if (window.style.width) size(window, window.offsetWidth, window.offsetHeight);
     if (!window.dataset.placed) {
       const offset = window.dataset.window === 'terminal' ? 0 : (stack.length % 4) * 22 - 44;
       move(window, (area.clientWidth - window.offsetWidth) / 2 + offset, (area.clientHeight - window.offsetHeight) / 2 + offset);
@@ -59,6 +66,28 @@ export function initWorkstation() {
     const id = window.dataset.window!;
     windows.set(id, window);
     const handle = window.querySelector<HTMLButtonElement>('.desk-handle')!;
+    const grip = window.querySelector<HTMLButtonElement>('.desk-resize')!;
+    let resize: { pointer: number; x: number; y: number; w: number; h: number } | undefined;
+    const resizeTo = (w: number, h: number) => size(window, w, h, window.offsetLeft, window.offsetTop);
+    grip.addEventListener('pointerdown', event => {
+      if (!event.isPrimary || event.button !== 0) return;
+      event.preventDefault();
+      grip.focus({ preventScroll: true });
+      resize = { pointer: event.pointerId, x: event.clientX, y: event.clientY, w: window.offsetWidth, h: window.offsetHeight };
+      grip.setPointerCapture(event.pointerId);
+    });
+    grip.addEventListener('pointermove', event => {
+      if (resize?.pointer === event.pointerId) resizeTo(resize.w + event.clientX - resize.x, resize.h + event.clientY - resize.y);
+    });
+    grip.addEventListener('lostpointercapture', () => { resize = undefined; });
+    grip.addEventListener('keydown', event => {
+      const step = event.shiftKey ? 40 : 12;
+      const x = event.key === 'ArrowRight' ? step : event.key === 'ArrowLeft' ? -step : 0;
+      const y = event.key === 'ArrowDown' ? step : event.key === 'ArrowUp' ? -step : 0;
+      if (!x && !y) return;
+      event.preventDefault();
+      resizeTo(window.offsetWidth + x, window.offsetHeight + y);
+    });
     window.querySelector('[data-close]')!.addEventListener('click', () => close(id));
     window.addEventListener('pointerdown', () => raise(id));
     window.addEventListener('focusin', () => raise(id));
@@ -107,6 +136,13 @@ export function initWorkstation() {
         const target = ids.get(link.hash.slice(1));
         if (target) link.hash = target;
       });
+      // The first screenshot is below the fold of the inner scroller. Start
+      // it as soon as this folder opens, without loading the whole gallery.
+      const lead = window.querySelector<HTMLImageElement>('.screenshot img');
+      if (lead) {
+        lead.fetchPriority = 'high';
+        lead.loading = 'eager';
+      }
       area.append(window);
       register(window);
     }

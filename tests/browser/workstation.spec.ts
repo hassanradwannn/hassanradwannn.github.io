@@ -36,6 +36,15 @@ for (const width of [360, 390, 768]) {
     await page.keyboard.press('ArrowUp');
     expect((await hotel.boundingBox())!.y).toBeLessThan(keyboardBefore);
     const body = hotel.locator('.desk-window-body');
+    const bodyBox = (await body.boundingBox())!;
+    const swipeX = bodyBox.x + bodyBox.width / 2;
+    const swipeStart = bodyBox.y + bodyBox.height - 30;
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: swipeX, y: swipeStart }] });
+    for (let step = 1; step <= 5; step++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: swipeX, y: swipeStart - step * 35 }] });
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(() => body.evaluate(el => el.scrollTop)).toBeGreaterThan(50);
     await body.focus();
     await page.keyboard.press('PageDown');
     await expect.poll(() => body.evaluate(el => el.scrollTop)).toBeGreaterThan(50);
@@ -63,6 +72,8 @@ for (const width of [360, 390, 768]) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     }
     await page.setViewportSize({ width, height: 844 });
+    await tasks.getByRole('button', { name: 'Hotel', exact: true }).tap();
+    if (width <= 390) expect(await tasks.evaluate(el => el.scrollLeft)).toBeGreaterThan(0);
     await tasks.getByRole('button', { name: 'ORION', exact: true }).tap();
     await expect(desktop.getByRole('region', { name: 'ORION', exact: true })).toBeFocused();
     const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
@@ -83,7 +94,7 @@ test('desktop pixel assembly reverses live square cells and cleans up on complet
   await page.clock.pauseAt(new Date(1024));
   await page.goto('/');
   await page.getByRole('link', { name: 'Open portfolio desktop' }).click();
-  const desktop = page.getByRole('dialog', { name: 'Portfolio desktop' });
+  const desktop = page.locator('#portfolio-desktop');
   const panel = desktop.locator('.workstation-screen');
   const pixels = desktop.locator('canvas');
   await page.clock.runFor(160);
@@ -119,6 +130,20 @@ test('desktop pixel assembly reverses live square cells and cleans up on complet
   await expect(pixels).toHaveCount(0);
   expect(await panel.evaluate(el => el.style.clipPath)).toBe('');
   await expect(page.getByRole('link', { name: 'Open portfolio desktop' })).toBeFocused();
+  // Also exercise a full-open exit, not only mid-flight reversal.
+  await page.getByRole('link', { name: 'Open portfolio desktop' }).click();
+  await page.clock.runFor(430);
+  await expect(desktop).toHaveAttribute('data-state', 'open');
+  await expect(pixels).toHaveCount(0);
+  await desktop.getByRole('button', { name: 'Close desktop' }).click();
+  await page.clock.runFor(160);
+  await expect(pixels).toHaveCount(1);
+  await expect(panel).toHaveJSProperty('inert', true);
+  expect(await panel.evaluate(el => getComputedStyle(el).clipPath)).toMatch(/^path\(/);
+  await page.clock.runFor(270);
+  await expect(desktop).toBeHidden();
+  await expect(pixels).toHaveCount(0);
+  expect(await page.evaluate(() => document.body.style.overflow)).toBe('');
 });
 
 test('reduced motion skips the cursor loop and desktop transition; repeated runs and focus stay usable', async ({ page }) => {
@@ -161,6 +186,26 @@ test('project windows coexist, reuse genuine case studies, scroll, move and swit
   await desktop.getByRole('button', { name: 'Open ORION', exact: true }).click();
   const orion = desktop.getByRole('region', { name: 'ORION', exact: true });
   await expect(orion).toContainText('Work that survives a reconnect');
+  const resizeGrip = orion.getByRole('button', { name: 'Resize ORION window' });
+  const original = (await orion.boundingBox())!;
+  const corner = (await resizeGrip.boundingBox())!;
+  await page.mouse.move(corner.x + corner.width / 2, corner.y + corner.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(corner.x + corner.width / 2 - 48, corner.y + corner.height / 2 - 30, { steps: 4 });
+  await page.mouse.up();
+  const smaller = (await orion.boundingBox())!;
+  expect(smaller.width).toBeLessThan(original.width - 30);
+  expect(smaller.height).toBeLessThan(original.height - 20);
+  await resizeGrip.press('Shift+ArrowRight');
+  expect((await orion.boundingBox())!.width).toBeGreaterThan(smaller.width + 30);
+  await expect(orion.locator('.screenshot img').first()).toHaveAttribute('loading', 'eager');
+  await expect(orion.locator('.screenshot img').nth(1)).toHaveAttribute('loading', 'lazy');
+  await expect(orion.locator('.desk-window-body')).toHaveCSS('overflow-y', 'auto');
+  const caret = desktop.locator('.terminal-caret');
+  await expect(caret).toHaveCSS('animation-name', /terminal-blink/);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(caret).toHaveCSS('animation-name', 'none');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await expect(orion.getByRole('link', { name: 'Full case study' })).toHaveAttribute('href', '/work/orion/');
   await desktop.getByRole('button', { name: 'Open OneCode', exact: true }).click();
   const onecode = desktop.getByRole('region', { name: 'OneCode', exact: true });

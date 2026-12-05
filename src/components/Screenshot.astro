@@ -4,20 +4,21 @@ import variants from '../data/image-variants.json';
 interface Props {
   screenshot: NonNullable<CollectionEntry<'work'>['data']['screenshots']>[number];
   compact?: boolean;
+  desktop?: boolean;
 }
-const { screenshot, compact = false } = Astro.props;
+const { screenshot, compact = false, desktop = false } = Astro.props;
 const image = variants[screenshot.original as keyof typeof variants];
 const priority = screenshot.id === 'workspace' || screenshot.id === 'silverstone-preview' || screenshot.id === 'guest-home';
 const caption = screenshot.original.includes('/onecode/')
   ? `${screenshot.caption.replace(/\.$/, '')} — demo data.`
   : screenshot.caption;
-const sizes = compact
+const sizes = desktop ? '(max-width: 700px) calc(100vw - 76px), (max-width: 1000px) 66vw, 698px' : compact
   ? '(max-width: 700px) calc(100vw - 40px), (max-width: 1000px) 45vw, 600px'
   : '(max-width: 700px) calc(100vw - 40px), (max-width: 1000px) 65vw, 800px';
 ---
 <figure class:list={['screenshot', { 'screenshot-compact': compact, 'screenshot-portrait': screenshot.height > screenshot.width }]}>
   <div class="screenshot-image">
-    <img src={image.src} srcset={image.srcset} sizes={sizes} width={screenshot.width} height={screenshot.height} alt={screenshot.alt} loading={priority ? 'eager' : 'lazy'} fetchpriority={priority ? 'high' : 'auto'} decoding="async" />
+    <img src={image.src} srcset={image.srcset} sizes={sizes} width={screenshot.width} height={screenshot.height} alt={screenshot.alt} loading={!desktop && priority ? 'eager' : 'lazy'} fetchpriority={!desktop && priority ? 'high' : 'auto'} decoding="async" />
   </div>
   <figcaption>{caption}</figcaption>
 </figure>

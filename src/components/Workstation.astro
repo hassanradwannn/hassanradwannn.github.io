@@ -2,9 +2,8 @@
 import WorkstationDesktop from './WorkstationDesktop.astro';
 ---
 <div class="workstation">
-<a class="workstation-launcher" href="/work/" aria-label="Open portfolio desktop" aria-controls="portfolio-desktop" aria-haspopup="dialog">
 <!-- Workstation markup and artwork retained from the approved design study. -->
-<div class="desktop">
+<div class="desktop" aria-hidden="true">
   <div class="window">
     <div class="titlebar"><span>hassan / workspace</span></div>
     <div class="windowbody">
@@ -28,13 +27,16 @@ import WorkstationDesktop from './WorkstationDesktop.astro';
   </div>
   <div class="desklabel">BUILT TO BE OPENED. NOT JUST LOOKED AT.</div>
 </div>
+<a class="workstation-launcher" href="/work/" aria-label="Open portfolio desktop" aria-controls="portfolio-desktop" aria-haspopup="dialog">
+<span class="workstation-enter">Open portfolio desktop <span aria-hidden="true">↗</span></span>
 </a>
 <WorkstationDesktop />
 </div>
 
 <style>
-  .workstation { min-width: 0; }
-  .workstation-launcher { display: block; color: #000; text-decoration: none; }
+  .workstation { position: relative; min-width: 0; }
+  .workstation-launcher { position: absolute; inset: 0 0 -12px; display: block; color: #000; text-decoration: none; }
+  .workstation-enter { position: absolute; top: 7px; left: 23px; background: #fff; padding-inline: 4px; font: 10px 'Courier New', monospace; }
   .windowbody { position: relative; }
   .workstation-cursor { position: absolute; pointer-events: none; width: 40px; top: 95px; left: calc(50% + 13px); animation: workstation-click 3.4s steps(4, end) infinite; }
   .click-rays { animation: workstation-rays 3.4s steps(1, end) infinite; opacity: 0; }
