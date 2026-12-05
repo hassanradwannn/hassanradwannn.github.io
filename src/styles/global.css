@@ -153,8 +153,11 @@ h3 { font-size: 1.2rem; font-weight: 500; }
   .mobile-menu summary { min-height: 44px; min-width: 64px; justify-content: center; display: flex; align-items: center; gap: .5rem; cursor: pointer; font-size: .8125rem; text-decoration: underline; text-underline-offset: .25em; }
   .mobile-menu summary::after { content: '+'; font-size: 1.2rem; }
   .mobile-menu[open] summary::after { content: '−'; }
+  .mobile-menu[data-state='closing'] summary::after { content: '+'; }
+  .mobile-menu summary::-webkit-details-marker { display: none; }
   .mobile-menu nav { position: absolute; left: 0; right: 0; top: 100%; z-index: 20; display: grid; gap: 4px; padding: 12px; border: 2px solid var(--ink); background: var(--paper); box-shadow: 4px 4px 0 var(--ink); }
   .mobile-menu:not([open]) nav { display: none; }
+  .mobile-menu[data-state='closing'] nav { pointer-events: none; }
   .mobile-menu nav a { display: inline-flex; align-items: center; min-height: 44px; padding: .3rem .75rem; }
   .hero { grid-template-columns: 1fr; padding-block: 36px 46px; gap: 38px; }
   .hero h1 { font-size: clamp(2.9rem, 12vw, 4.8rem); margin-block: 19px 22px; }

@@ -40,16 +40,59 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
       <nav class="desktop-nav" aria-label="Main"><a href="/work/">Work</a><a href="/work/asurt/">Racing team</a><a href="/#about">About</a><a href="/#contact">Contact me <span aria-hidden="true">↗</span></a></nav>
       <details class="mobile-menu">
         <summary>Menu</summary>
-        <nav aria-label="Mobile"><a href="/work/">Work</a><a href="/work/asurt/">Racing team</a><a href="/#about">About</a><a href="/#contact">Contact me</a></nav>
+        <nav id="mobile-navigation" aria-label="Mobile"><a href="/work/">Work</a><a href="/work/asurt/">Racing team</a><a href="/#about">About</a><a href="/#contact">Contact me</a></nav>
       </details>
     </header>
     <script is:inline>
       (() => {
         const menu = document.querySelector('.mobile-menu');
         if (!menu) return;
-        menu.querySelectorAll('a').forEach(link => link.addEventListener('click', () => { menu.open = false; }));
-        document.addEventListener('click', event => { if (!menu.contains(event.target)) menu.open = false; });
-        document.addEventListener('keydown', event => { if (event.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
+        const summary = menu.querySelector('summary');
+        const panel = menu.querySelector('nav');
+        const motion = matchMedia('(prefers-reduced-motion: reduce)');
+        let expanded = menu.open;
+        let animation;
+        summary.setAttribute('aria-controls', panel.id);
+        summary.setAttribute('aria-expanded', String(expanded));
+        menu.dataset.state = expanded ? 'open' : 'closed';
+        const settle = () => {
+          menu.open = expanded;
+          menu.dataset.state = expanded ? 'open' : 'closed';
+          if (animation) { animation.cancel(); animation = undefined; }
+        };
+        const setExpanded = next => {
+          if (next === expanded) return;
+          expanded = next;
+          summary.setAttribute('aria-expanded', String(expanded));
+          panel.inert = !expanded;
+          if (!expanded && panel.contains(document.activeElement)) summary.focus({ preventScroll: true });
+          // Keep details open through the exit; intent, not its temporary open
+          // attribute, owns the next click. Reversing one timeline avoids flashes.
+          menu.open = true;
+          menu.dataset.state = expanded ? 'opening' : 'closing';
+          if (motion.matches || !panel.animate) { settle(); return; }
+          if (!animation) {
+            const masks = [
+              'polygon(0 0,100% 0,100% 0,0 0)',
+              'polygon(0 0,100% 0,100% 18%,75% 18%,75% 30%,50% 30%,50% 12%,25% 12%,25% 24%,0 24%)',
+              'polygon(0 0,100% 0,100% 54%,75% 54%,75% 68%,50% 68%,50% 44%,25% 44%,25% 60%,0 60%)',
+              'polygon(0 0,100% 0,100% 86%,75% 86%,75% 100%,50% 100%,50% 78%,25% 78%,25% 92%,0 92%)',
+              'polygon(0 0,100% 0,100% 100%,0 100%)',
+            ];
+            animation = panel.animate(masks.map((clipPath, index) => ({
+              clipPath, transform: `translateY(${[6, 4, 2, 1, 0][index]}px)`, easing: 'steps(1, end)',
+            })), { duration: 180, fill: 'both' });
+            animation.currentTime = expanded ? 0 : 180;
+            animation.onfinish = settle;
+          }
+          animation.updatePlaybackRate(expanded ? 1 : -1);
+          animation.play();
+        };
+        summary.addEventListener('click', event => { event.preventDefault(); setExpanded(!expanded); });
+        menu.querySelectorAll('a').forEach(link => link.addEventListener('click', () => setExpanded(false)));
+        document.addEventListener('click', event => { if (!menu.contains(event.target)) setExpanded(false); });
+        document.addEventListener('keydown', event => { if (event.key === 'Escape' && expanded) { setExpanded(false); summary.focus(); } });
+        motion.addEventListener('change', () => { if (motion.matches) settle(); });
       })();
     </script>
     <main id="main" tabindex="-1"><slot /></main>

@@ -217,6 +217,47 @@ test('mobile menu leaves header fixed and closes on selection, Escape and outsid
   await expect(page.locator('link[rel="icon"]')).toHaveAttribute('href', '/favicon-hr.svg');
 });
 
+test('mobile menu taps retract, reopen and reverse a stepped pixel animation', async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'no-preference' });
+  const page = await context.newPage();
+  await page.goto('http://127.0.0.1:4321/');
+  const menu = page.locator('.mobile-menu');
+  const summary = menu.locator('summary');
+  const nav = menu.locator('nav');
+  await summary.tap();
+  await expect(summary).toHaveAttribute('aria-expanded', 'true');
+  await expect(nav).toBeVisible();
+  await expect(menu).toHaveAttribute('data-state', 'open');
+  const frames = await nav.evaluate(async el => {
+    const summary = el.parentElement!.querySelector('summary')!;
+    (summary as HTMLElement).click();
+    const animation = el.getAnimations()[0];
+    await animation.ready;
+    animation.pause();
+    return { rate: animation.playbackRate, frames: (animation.effect as KeyframeEffect).getKeyframes() };
+  });
+  expect(frames.rate).toBe(-1);
+  expect(frames.frames.some(frame => String(frame.clipPath).startsWith('polygon('))).toBe(true);
+  expect(frames.frames.some(frame => String(frame.transform).includes('6px'))).toBe(true);
+  expect(frames.frames.every(frame => frame.easing.includes('steps('))).toBe(true);
+  await expect(summary).toHaveAttribute('aria-expanded', 'false');
+  await summary.tap(); // Reverse the still-visible closing panel, not details.open.
+  await expect(summary).toHaveAttribute('aria-expanded', 'true');
+  await expect(menu).toHaveAttribute('data-state', 'open');
+  await summary.tap();
+  await expect(menu).not.toHaveAttribute('open');
+  await expect(nav).toBeHidden();
+  await summary.tap();
+  await expect(menu).toHaveAttribute('data-state', 'open');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await summary.tap();
+  await expect(menu).not.toHaveAttribute('open');
+  await summary.tap();
+  expect(await nav.evaluate(el => el.getAnimations().length)).toBe(0);
+  await expect(nav).toBeVisible();
+  await context.close();
+});
+
 test('responsive images use smaller static WebP files and one caption per image', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/work/onecode/');
