@@ -54,7 +54,7 @@ export function initWorkstation() {
       task.dataset.visible = String(!window.hidden);
       task.setAttribute('aria-pressed', String(id === active));
       const handle = window.querySelector<HTMLButtonElement>('.desk-handle')!;
-      handle.setAttribute('aria-label', compact.matches ? `Focus ${task.textContent} pane` : handle.dataset.moveLabel!);
+      handle.setAttribute('aria-label', compact.matches ? `Focus ${task.textContent} pane: ${handle.textContent!.trim()}` : handle.dataset.moveLabel!);
       handle.setAttribute('aria-describedby', compact.matches ? 'window-pane-help' : 'window-move-help');
     });
   };

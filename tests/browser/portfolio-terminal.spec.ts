@@ -176,6 +176,8 @@ test('launcher integrates CLICK ME with the artwork and retains its accessible f
   await expect(artwork).toBeVisible();
   await expect(page.locator('.workstation-cursor')).toBeVisible();
   const cue = page.getByText('CLICK ME', { exact: true });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(cue).toHaveCSS('opacity', '0');
   const computerBox = (await artwork.boundingBox())!;
   const cueBox = (await cue.boundingBox())!;
   expect(Math.abs(cueBox.x + cueBox.width / 2 - (computerBox.x + computerBox.width / 2))).toBeLessThan(2);
