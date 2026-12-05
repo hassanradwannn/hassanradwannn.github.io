@@ -93,29 +93,26 @@ function paint(ctx: CanvasRenderingContext2D, strip: Strip, offset: number, movi
     ctx.drawImage(strip.image, offset, 0, width, HEIGHT, 0, 0, width, HEIGHT);
     return;
   }
-  // The center is an unmodified crop; neither rules nor unrelated confetti are
-  // rasterized into it. Only occupied tiles of the moving glyph strip scatter.
-  ctx.drawImage(strip.image, offset + edge, 0, width - 2 * edge, HEIGHT,
-    edge, 0, width - 2 * edge, HEIGHT);
-  for (const side of [0, 1]) {
-    const start = side === 0 ? 0 : width - edge;
-    for (let x = start; x < start + edge; x += TILE) {
-      const w = Math.min(TILE, start + edge - x);
-      const penetration = side === 0 ? (x + TILE / 2) / edge : (width - x - TILE / 2) / edge;
-      const power = Math.max(0, Math.min(1, 1 - penetration)) ** 1.45;
-      for (let y = 12 * SCALE; y < 86 * SCALE; y += TILE) {
-        const h = Math.min(TILE, HEIGHT - y);
-        if (!hasInk(strip, offset + x, y, w, h)) continue;
-        const rnd = ((Math.floor((x + offset) / TILE) * 73856093 ^ Math.floor(y / TILE) * 19349663) & 1023) / 1023;
-        if (rnd < Math.max(0, (power - .60) * .65)) continue;
-        const dx = (side === 0 ? -1 : 1) * Math.round(power * SPREAD * (.35 + .65 * rnd));
-        const dy = Math.round(power * SPREAD * .75 * ((side === 0 ? -.9 : .3) + rnd - .5));
-        if (rnd < power * 1.55) {
-          const square = Math.max(2, Math.min(TILE - 1, Math.round(TILE * (.63 + .25 * rnd))));
-          ctx.fillRect(x + dx, y + dy, square, square);
-        } else {
-          ctx.drawImage(strip.image, offset + x, y, w, h, x + dx, y + dy, w, h);
-        }
+  // Stop at the seam between pairs: incoming letters can reach the left
+  // effect zone before the slide ends, but must never be fragmented.
+  const outgoingEdge = Math.min(edge, strip.panel - offset % strip.panel);
+  ctx.drawImage(strip.image, offset + outgoingEdge, 0, width - outgoingEdge, HEIGHT,
+    outgoingEdge, 0, width - outgoingEdge, HEIGHT);
+  for (let x = 0; x < outgoingEdge; x += TILE) {
+    const w = Math.min(TILE, outgoingEdge - x);
+    const power = Math.max(0, 1 - (x + w / 2) / edge) ** 1.45;
+    for (let y = 12 * SCALE; y < 86 * SCALE; y += TILE) {
+      const h = Math.min(TILE, HEIGHT - y);
+      if (!hasInk(strip, offset + x, y, w, h)) continue;
+      const rnd = ((Math.floor((x + offset) / TILE) * 73856093 ^ Math.floor(y / TILE) * 19349663) & 1023) / 1023;
+      if (rnd < Math.max(0, (power - .60) * .65)) continue;
+      const dx = -Math.round(power * SPREAD * (.35 + .65 * rnd));
+      const dy = Math.round(power * SPREAD * .75 * (rnd - 1.4));
+      if (rnd < power * 1.55) {
+        const square = Math.min(w, Math.max(2, Math.min(TILE - 1, Math.round(TILE * (.63 + .25 * rnd)))));
+        ctx.fillRect(x + dx, y + dy, square, square);
+      } else {
+        ctx.drawImage(strip.image, offset + x, y, w, h, x + dx, y + dy, w, h);
       }
     }
   }

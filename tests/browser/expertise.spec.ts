@@ -78,8 +78,8 @@ test('canvas and native fallback share a light stroke without resizing the ticke
   await expect(ticker.locator('li').first()).toHaveCSS('-webkit-text-stroke-width', '0.25px');
   await expect(ticker.locator('li').first()).toHaveCSS('font-size', '11.5px');
   expect((await ticker.locator('.ticker-viewport').boundingBox())!.height).toBe(90);
-  const ink = () => ticker.locator('canvas').evaluate(canvas => {
-    const raster = canvas as HTMLCanvasElement;
+  const ink = () => page.evaluate(() => {
+    const raster = window.tickerProbe.source!;
     const data = raster.getContext('2d')!.getImageData(0, 0, raster.width, raster.height).data;
     let count = 0;
     for (let i = 3; i < data.length; i += 4) if (data[i]) count++;
@@ -90,6 +90,9 @@ test('canvas and native fallback share a light stroke without resizing the ticke
   for (const width of [400, 390]) {
     await page.setViewportSize({ width, height: 900 });
     await page.clock.runFor(64);
+    const view = await ticker.locator('.ticker-viewport').boundingBox();
+    await expect(ticker.locator('canvas')).toHaveJSProperty('width', Math.round(view!.width * 2));
+    await expect.poll(ink).toBeGreaterThan(0);
   }
   expect(outlined, 'the cached raster has visibly more ink, not only a CSS declaration').toBeGreaterThan(await ink());
   await ticker.evaluate(el => { el.style.removeProperty('-webkit-text-stroke-width'); });
@@ -154,7 +157,7 @@ test('pixel stream advances at 188 CSS px/s between reading holds, including hov
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('only real edge ink scatters diagonally; both center rows remain exact raster crops', async ({ page }, testInfo) => {
+test('only outgoing ink scatters; incoming text stays intact even inside the left effect zone', async ({ page }, testInfo) => {
   const ticker = await openTicker(page, 1280);
   const viewport = ticker.locator('.ticker-viewport');
   await viewport.evaluate(el => { (el as HTMLElement).style.width = '466px'; });
@@ -162,8 +165,8 @@ test('only real edge ink scatters diagonally; both center rows remain exact rast
   // ResizeObserver is native, not driven by the mocked RAF clock. Wait for its
   // strip rebuild before sampling the slide's deterministic reading holds.
   await expect(ticker.locator('canvas')).toHaveJSProperty('width', 932);
-  let left = 0, right = 0, up = 0, down = 0;
-  for (const advance of [2110, 400, 700, 3900, 400]) {
+  let left = 0, up = 0, incomingInEffectZone = 0;
+  for (const advance of [2110, 400, 700, 950, 190, 2700, 400]) {
     await page.clock.runFor(advance);
     const pixels = await ticker.evaluate(el => {
       const probe = window.tickerProbe;
@@ -179,37 +182,35 @@ test('only real edge ink scatters diagonally; both center rows remain exact rast
       const a = canvas.getContext('2d')!.getImageData(0, 0, width, height).data;
       const b = context.getImageData(0, 0, width, height).data;
       const edge = 65 * 2;
-      let centerChanges = 0, left = 0, right = 0, up = 0, down = 0;
+      const seam = width - offset % width;
+      let intactChanges = 0, left = 0, up = 0, incomingInk = 0;
       const rowInk = [0, 0];
       for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
         const i = (y * width + x) * 4 + 3;
         if (a[i]) rowInk[y < 90 ? 0 : 1]++;
-        if (x >= edge && x < width - edge) {
-          if (a[i] !== b[i]) centerChanges++;
-        } else if (a[i] > b[i]) {
-          if (x < edge) { left++; if (y % 90 < 43) up++; }
-          else { right++; if (y % 90 > 65) down++; }
-        }
+        if (x >= seam && x < edge && b[i]) incomingInk++;
+        if (x >= Math.min(edge, seam)) {
+          if (a[i] !== b[i]) intactChanges++;
+        } else if (a[i] > b[i]) { left++; if (y % 90 < 43) up++; }
       }
       const rule = (name: string) => {
         const style = getComputedStyle(el.querySelector('.ticker-viewport')!, name);
         return { top: style.top, border: style.borderTopWidth, transform: style.transform };
       };
-      return { centerChanges, left, right, up, down, rowInk, rules: [rule('::before'), rule('::after')] };
+      return { intactChanges, left, up, incomingInk, rowInk, rules: [rule('::before'), rule('::after')] };
     });
-    expect(pixels.centerChanges, 'no confetti, erosion or shifts in the center').toBe(0);
+    expect(pixels.intactChanges, 'only outgoing text in the left edge may change').toBe(0);
     expect(pixels.rowInk.every(count => count > 0), 'two real raster text rows').toBe(true);
     expect(pixels.rules).toEqual([
       { top: '0px', border: '1px', transform: 'none' },
       { top: '45px', border: '1px', transform: 'none' },
     ]);
-    left += pixels.left; right += pixels.right; up += pixels.up; down += pixels.down;
+    left += pixels.left; up += pixels.up; incomingInEffectZone += pixels.incomingInk;
     if (advance === 400) await viewport.screenshot({ path: testInfo.outputPath('pixel-stream-466.png') });
   }
   expect(left, 'left fragments leave the original glyph silhouette').toBeGreaterThan(20);
-  expect(right, 'right fragments form from outside the glyph silhouette').toBeGreaterThan(20);
+  expect(incomingInEffectZone, 'sampled incoming glyphs inside the left effect zone').toBeGreaterThan(0);
   expect(up, 'left stream visibly drifts upward').toBeGreaterThan(10);
-  expect(down, 'right stream visibly drifts downward before assembling').toBeGreaterThan(10);
 });
 
 test('resize rebuilds cached strips and reduced motion switches to still native text and back', async ({ page }) => {
