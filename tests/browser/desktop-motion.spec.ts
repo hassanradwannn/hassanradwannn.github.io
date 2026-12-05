@@ -20,10 +20,10 @@ test('desktop pixels start moving at the same point in both directions', async (
     }
     return 144;
   };
-  const opening = await startAndMeasure(() => page.getByRole('link', { name: 'Open portfolio desktop' }).evaluate(el => el.click()), 'opening');
+  const opening = await startAndMeasure(() => page.getByRole('link', { name: 'Open portfolio desktop' }).evaluate(el => (el as HTMLElement).click()), 'opening');
   await page.clock.runFor(480);
   await expect(desktop).toHaveAttribute('data-state','open');
-  const closing = await startAndMeasure(() => desktop.getByRole('button', { name: /close desktop/i }).evaluate(el => el.click()), 'closing');
+  const closing = await startAndMeasure(() => desktop.getByRole('button', { name: /close desktop/i }).evaluate(el => (el as HTMLElement).click()), 'closing');
   expect(opening).toBeLessThanOrEqual(48);
   expect(closing).toBeLessThanOrEqual(48);
   expect(Math.abs(opening - closing), `opening=${opening}ms, closing=${closing}ms`).toBeLessThanOrEqual(16);
