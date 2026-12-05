@@ -21,6 +21,12 @@
   :root::-webkit-scrollbar-button { display: none; }
   :root::-webkit-scrollbar-corner { background: var(--paper); }
 }
+/* Touch browsers may draw a native gray overlay regardless of thumb colors. */
+:root[data-touch-scroll-indicator] { scrollbar-width: none; }
+:root[data-touch-scroll-indicator]::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.page-scroll-indicator { position: fixed; inset: 0 0 0 auto; width: 5px; z-index: 25; pointer-events: none; background: repeating-linear-gradient(135deg, #fff 0 2px, #000 2px 3px, #fff 3px 5px); }
+.page-scroll-indicator span { display: block; background: #000; border: 1px solid #fff; border-radius: 0; }
+.page-scroll-indicator[hidden], :root:has(#portfolio-desktop[open]) .page-scroll-indicator { display: none; }
 /* Tie page locking to the native dialog, including its pixel closing phase. */
 :root:has(#portfolio-desktop[open]), :root:has(#portfolio-desktop[open]) body { overflow: hidden; }
 * { box-sizing: border-box; }

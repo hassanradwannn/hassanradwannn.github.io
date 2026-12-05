@@ -226,6 +226,91 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
   });
 }
 
+test('mobile terminal uses a square 1-bit scrollbar that tracks native overflow and scrolling', async ({ browser, browserName, baseURL }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, baseURL, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  const desktop = await launch(page);
+  const input = desktop.getByRole('textbox', { name: 'Terminal command', exact: true });
+  const pane = desktop.locator('.terminal-copy');
+  const rail = desktop.locator('[data-terminal-scrollbar]');
+  const thumb = rail.locator('[data-terminal-thumb]');
+  const pageY = await page.evaluate(() => scrollY);
+  const run = async (command: string) => {
+    await input.fill(command);
+    await input.press('Enter');
+  };
+  const expectTracked = async () => {
+    await expect.poll(() => pane.evaluate(el => {
+      const rail = el.parentElement!.querySelector<HTMLElement>('[data-terminal-scrollbar]')!;
+      const thumb = rail.querySelector<HTMLElement>('[data-terminal-thumb]')!;
+      const range = el.scrollHeight - el.clientHeight;
+      const height = Math.min(rail.clientHeight, Math.max(24, Math.round(rail.clientHeight * el.clientHeight / el.scrollHeight)));
+      const offset = Math.round((rail.clientHeight - height) * Math.max(0, Math.min(range, el.scrollTop)) / range);
+      const bounds = el.getBoundingClientRect();
+      const track = rail.getBoundingClientRect();
+      return range > 0 && rail.clientHeight > 0 && Math.abs(track.top - bounds.top - 4) <= 1
+        && Math.abs(track.bottom - bounds.bottom + 4) <= 1
+        && Math.abs(thumb.offsetHeight - height) <= 1
+        && Math.abs(thumb.getBoundingClientRect().top - rail.getBoundingClientRect().top - rail.clientTop - offset) <= 1;
+    })).toBe(true);
+  };
+  await run('clear');
+  await expect(rail).toHaveCount(1);
+  await expect(rail).toBeHidden();
+  for (let i = 0; i < 3; i++) await run('help');
+  await expect(rail).toBeVisible();
+  await expect(rail).toHaveAttribute('aria-hidden', 'true');
+  await expect(rail).toHaveCSS('pointer-events', 'none');
+  await expect(rail).toHaveCSS('border-radius', '0px');
+  await expect(rail).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  await expect(rail).toHaveCSS('border-top-color', 'rgb(255, 255, 255)');
+  await expect(thumb).toHaveCSS('border-radius', '0px');
+  await expect(thumb).toHaveCSS('background-color', 'rgb(255, 255, 255)');
+  await expect(pane).toHaveCSS('scrollbar-width', 'none');
+  await expect(pane).toHaveCSS('overflow-y', 'auto');
+  await expect(pane).toHaveCSS('touch-action', 'auto');
+  await expectPromptVisible(desktop);
+  await expectTracked();
+  const initialHeight = (await thumb.boundingBox())!.height;
+  await run('help');
+  await expect.poll(async () => (await thumb.boundingBox())!.height).toBeLessThan(initialHeight);
+  for (const fraction of [0, 0.5, 1]) {
+    await pane.evaluate((el, fraction) => { el.scrollTop = (el.scrollHeight - el.clientHeight) * fraction; }, fraction);
+    await expectTracked();
+  }
+  if (browserName === 'chromium') {
+    // Send a real browser touch gesture, not a synthetic DOM scroll event.
+    const cdp = await context.newCDPSession(page);
+    const box = (await pane.boundingBox())!;
+    const before = await pane.evaluate(el => el.scrollTop);
+    const x = Math.round(box.x + box.width / 2);
+    const y = Math.round(box.y + box.height / 3);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    for (let i = 1; i <= 10; i++) {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y + i * 10 }] });
+      await page.waitForTimeout(16);
+    }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await expect.poll(() => pane.evaluate(el => el.scrollTop)).toBeLessThan(before);
+    await expectTracked();
+    await cdp.detach();
+  }
+  await page.setViewportSize({ width: 390, height: 400 });
+  await expectPromptVisible(desktop);
+  await expectTracked();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(rail).toBeHidden();
+  await expect(pane).not.toHaveCSS('scrollbar-width', 'none');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(rail).toBeVisible();
+  await expectTracked();
+  await run('clear');
+  await expect(rail).toBeHidden();
+  expect(await page.evaluate(() => scrollY)).toBe(pageY);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await context.close();
+});
+
 test('mobile terminal reveals its prompt on switching, reopening and focus without scrolling the page', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ viewport: { width: 320, height: 568 }, baseURL, hasTouch: true, isMobile: true });
   const page = await context.newPage();

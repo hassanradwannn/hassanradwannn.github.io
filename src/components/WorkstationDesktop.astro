@@ -24,17 +24,20 @@ const projects = await Promise.all((await getCollection('work', ({ data }) => da
           <button type="button" class="desk-handle" aria-label="Move Terminal window: terminal — hassan@workspace" aria-describedby="window-move-help"><span>terminal — hassan@workspace</span></button>
           <button type="button" class="desk-close" aria-label="Close Terminal window" data-close>×</button>
         </div>
-        <div class="desk-window-body terminal-copy">
-          <div class="terminal-output" data-terminal-output role="log" aria-label="Terminal output" aria-live="polite" aria-relevant="additions" tabindex="0">
-            <p><b>$ whoami</b><br />Hassan Radwan — Computer Engineering student.</p>
-            <p><b>$ cat interests.txt</b><br />Software · real-world systems · racing simulation</p>
-            <p><b>$ ls projects/</b><br />orion/ &nbsp; onecode/<br />asurt-carla/ &nbsp; hotel-reservation/</p>
+        <div class="terminal-viewport">
+          <div class="desk-window-body terminal-copy">
+            <div class="terminal-output" data-terminal-output role="log" aria-label="Terminal output" aria-live="polite" aria-relevant="additions" tabindex="0">
+              <p><b>$ whoami</b><br />Hassan Radwan — Computer Engineering student.</p>
+              <p><b>$ cat interests.txt</b><br />Software · real-world systems · racing simulation</p>
+              <p><b>$ ls projects/</b><br />orion/ &nbsp; onecode/<br />asurt-carla/ &nbsp; hotel-reservation/</p>
+            </div>
+            <form class="terminal-prompt" data-terminal-form>
+              <label class="sr-only" for="terminal-command">Terminal command</label>
+              <span aria-hidden="true">$</span>
+              <input id="terminal-command" name="command" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="send" maxlength="512" />
+            </form>
           </div>
-          <form class="terminal-prompt" data-terminal-form>
-            <label class="sr-only" for="terminal-command">Terminal command</label>
-            <span aria-hidden="true">$</span>
-            <input id="terminal-command" name="command" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="send" maxlength="512" />
-          </form>
+          <div class="terminal-scrollbar" data-terminal-scrollbar aria-hidden="true" hidden><div class="terminal-scrollbar-thumb" data-terminal-thumb></div></div>
         </div>
         <button type="button" class="desk-resize" aria-label="Resize Terminal window" aria-describedby="window-resize-help"></button>
       </section>
@@ -109,6 +112,8 @@ const projects = await Promise.all((await getCollection('work', ({ data }) => da
   .desk-titlebar .desk-close { min-width: 44px; border-inline: 1px solid; background: #fff; cursor: pointer; font-size: 24px; }
   .desk-window:focus-visible, .desk-window-body:focus-visible { outline: 3px solid #000; outline-offset: -4px; }
   .desk-window-body { min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 24px; overflow-wrap: anywhere; }
+  .terminal-viewport { position: relative; display: flex; flex: 1; min-width: 0; min-height: 0; }
+  .terminal-scrollbar { display: none; }
   .terminal-copy { flex: 1; background: #000; color: #fff; font-size: 16px; line-height: 1.8; }
   .terminal-copy:focus-visible { outline-color: #fff; }
   .terminal-output { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -160,6 +165,12 @@ const projects = await Promise.all((await getCollection('work', ({ data }) => da
     .workstation-footer { font-size: 10px; padding-inline: 8px; }
     .workstation-footer > span { max-width: 12ch; }
     .desk-window-body { padding: 16px; }
+    /* iOS may ignore native thumb styling. Keep native overflow/touch physics;
+       the separate indicator never captures a swipe or covers terminal text. */
+    .terminal-copy { scrollbar-width: none; padding-inline-end: 30px; }
+    .terminal-copy::-webkit-scrollbar { display: none; width: 0; height: 0; }
+    .terminal-scrollbar:not([hidden]) { display: block; position: absolute; top: 4px; right: 4px; bottom: 4px; width: 10px; border: 1px solid #fff; border-radius: 0; background: #000; pointer-events: none; }
+    .terminal-scrollbar-thumb { position: absolute; top: 0; left: 0; width: 100%; border-radius: 0; background: #fff; }
     /* Rotated phones and keyboard-contracted viewports need the same chrome. */
     #portfolio-desktop[data-short-viewport] .workstation-bar { flex-wrap: nowrap; }
     #portfolio-desktop[data-short-viewport] .workstation-bar strong { display: none; }

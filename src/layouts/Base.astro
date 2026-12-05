@@ -1,7 +1,5 @@
 ---
-import '@fontsource/silkscreen/latin-400.css';
-import '@fontsource/ibm-plex-mono/latin-400.css';
-import '@fontsource/ibm-plex-mono/latin-500.css';
+import '../styles/fonts.css';
 import '../styles/global.css';
 interface Props { title?: string; description?: string; }
 const { title = 'Hassan Radwan — engineering, in practice.', description = 'Computer Engineering student. Simulator development with ASURT, desktop software, and the decisions behind the work.' } = Astro.props;
@@ -12,6 +10,8 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="preload" href="/fonts/silkscreen-400-v1.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
+    <link rel="preload" href="/fonts/ibm-plex-mono-400-v1.woff2" as="font" type="font/woff2" crossorigin="anonymous" />
     <meta name="theme-color" content="#ffffff" />
     <meta name="description" content={description} />
     <link rel="canonical" href={canonical} />
@@ -34,6 +34,33 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
     <script type="application/ld+json" set:html={JSON.stringify({ '@context': 'https://schema.org', '@type': 'Person', name: 'Hassan Radwan', url: 'https://hassanradwan.me', sameAs: ['https://github.com/hassanradwannn', 'https://www.linkedin.com/in/hassanradwannn/', 'https://x.com/hassanradwannn'] })} />
   </head>
   <body id="top">
+    <div class="page-scroll-indicator" aria-hidden="true" hidden><span></span></div>
+    <script>
+      const track = document.querySelector<HTMLElement>('.page-scroll-indicator')!;
+      const thumb = track.firstElementChild as HTMLElement;
+      const root = document.documentElement;
+      const touch = matchMedia('(pointer: coarse)');
+      let pending = 0;
+      function update() {
+        pending = 0;
+        const view = root.clientHeight;
+        const total = root.scrollHeight;
+        const active = touch.matches && total > view;
+        root.toggleAttribute('data-touch-scroll-indicator', active);
+        track.hidden = !active;
+        if (!active) return;
+        const height = Math.min(view, Math.max(28, view * view / total));
+        const progress = Math.max(0, Math.min(1, window.scrollY / (total - view)));
+        thumb.style.height = `${height}px`;
+        thumb.style.transform = `translateY(${progress * (view - height)}px)`;
+      }
+      function schedule() { if (!pending) pending = requestAnimationFrame(update); }
+      window.addEventListener('scroll', schedule, { passive: true });
+      window.addEventListener('resize', schedule);
+      touch.addEventListener('change', schedule);
+      new ResizeObserver(schedule).observe(document.body);
+      schedule();
+    </script>
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="site-header wrap">
       <a class="wordmark" href="/"><span class="monogram">HR</span> <span>HASSAN RADWAN</span></a>

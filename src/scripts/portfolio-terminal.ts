@@ -6,6 +6,34 @@ export function initPortfolioTerminal(desktop: HTMLElement, openProject: (id: st
   if (!form || !input || !output) return;
   const scroller = output.parentElement!;
   const compact = matchMedia('(max-width: 800px), (max-height: 600px) and (pointer: coarse)');
+  const scrollbar = desktop.querySelector<HTMLElement>('[data-terminal-scrollbar]');
+  const thumb = scrollbar?.querySelector<HTMLElement>('[data-terminal-thumb]');
+  if (scrollbar && thumb) {
+    let scrollbarFrame = 0;
+    const syncScrollbar = () => {
+      if (scrollbarFrame) return;
+      scrollbarFrame = requestAnimationFrame(() => {
+        scrollbarFrame = 0;
+        const range = scroller.scrollHeight - scroller.clientHeight;
+        scrollbar.hidden = !compact.matches || !scroller.clientHeight || range <= 1;
+        if (scrollbar.hidden) return;
+        const trackHeight = scrollbar.clientHeight;
+        const height = Math.min(trackHeight, Math.max(24, Math.round(trackHeight * scroller.clientHeight / scroller.scrollHeight)));
+        // Clamp Safari rubber-band overscroll; round to whole CSS pixels so
+        // the square, 1-bit thumb does not blur at fractional scroll offsets.
+        const progress = Math.max(0, Math.min(range, scroller.scrollTop)) / range;
+        thumb.style.height = `${height}px`;
+        thumb.style.transform = `translateY(${Math.round((trackHeight - height) * progress)}px)`;
+      });
+    };
+    scroller.addEventListener('scroll', syncScrollbar, { passive: true });
+    compact.addEventListener('change', syncScrollbar);
+    // Content can change without a scroll event (clear, wrapping, font load).
+    // The pane also resizes when the keyboard opens or an app is shown again.
+    const observer = new ResizeObserver(syncScrollbar);
+    [scroller, output, form].forEach(element => observer.observe(element));
+    syncScrollbar();
+  }
   let revealFrame = 0;
   const revealPrompt = () => {
     cancelAnimationFrame(revealFrame);
