@@ -6,7 +6,7 @@ role: "Project contributor"
 ownership: "Shared application"
 status: "JavaFX desktop application"
 technologies: ["Java", "JavaFX", "FXML", "Maven", "MySQL"]
-order: 3
+order: 4
 published: true
 takeaway: "From room search to checkout."
 links:

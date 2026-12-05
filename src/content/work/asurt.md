@@ -7,7 +7,7 @@ role: "Simulator development lead"
 ownership: "Simulation development with ASU Racing Team"
 status: "Formula Student Driverless"
 technologies: ["CARLA", "ROS 2", "ZED stereo", "Velodyne LiDAR", "ROS bags"]
-order: 2
+order: 3
 published: true
 takeaway: "Test the driverless stack before track day."
 links:

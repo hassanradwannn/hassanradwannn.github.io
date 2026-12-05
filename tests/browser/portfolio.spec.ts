@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 const evidence = process.env.EVIDENCE_DIR || 'test-results/evidence';
-const routes = ['/', '/work/', '/work/asurt/', '/work/hotel-reservation/', '/work/onecode/'];
+const routes = ['/', '/work/', '/work/asurt/', '/work/hotel-reservation/', '/work/onecode/', '/work/orion/'];
 const sizes = [360, 390, 768, 1440];
 
 for (const width of sizes) {

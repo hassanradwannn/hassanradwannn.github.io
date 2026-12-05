@@ -259,5 +259,90 @@
       }
     ],
     "originalBytes": 120213
+  },
+  "/images/orion/desktop-dashboard.png": {
+    "src": "/images/orion/desktop-dashboard-1519-745ed5b00a.webp",
+    "srcset": "/images/orion/desktop-dashboard-480-53434d4a2e.webp 480w, /images/orion/desktop-dashboard-800-7052b0beda.webp 800w, /images/orion/desktop-dashboard-1519-745ed5b00a.webp 1519w",
+    "variants": [
+      {
+        "src": "/images/orion/desktop-dashboard-480-53434d4a2e.webp",
+        "width": 480,
+        "bytes": 26464
+      },
+      {
+        "src": "/images/orion/desktop-dashboard-800-7052b0beda.webp",
+        "width": 800,
+        "bytes": 58676
+      },
+      {
+        "src": "/images/orion/desktop-dashboard-1519-745ed5b00a.webp",
+        "width": 1519,
+        "bytes": 24048
+      }
+    ],
+    "originalBytes": 70787
+  },
+  "/images/orion/mobile-interface.png": {
+    "src": "/images/orion/mobile-interface-410-84db00b718.webp",
+    "srcset": "/images/orion/mobile-interface-410-84db00b718.webp 410w",
+    "variants": [
+      {
+        "src": "/images/orion/mobile-interface-410-84db00b718.webp",
+        "width": 410,
+        "bytes": 12074
+      }
+    ],
+    "originalBytes": 32794
+  },
+  "/images/orion/notch-home.png": {
+    "src": "/images/orion/notch-home-520-b959dec9a2.webp",
+    "srcset": "/images/orion/notch-home-480-d0da4fea8e.webp 480w, /images/orion/notch-home-520-b959dec9a2.webp 520w",
+    "variants": [
+      {
+        "src": "/images/orion/notch-home-480-d0da4fea8e.webp",
+        "width": 480,
+        "bytes": 31944
+      },
+      {
+        "src": "/images/orion/notch-home-520-b959dec9a2.webp",
+        "width": 520,
+        "bytes": 20368
+      }
+    ],
+    "originalBytes": 29001
+  },
+  "/images/orion/notch-conversation.png": {
+    "src": "/images/orion/notch-conversation-520-f161f1c6d8.webp",
+    "srcset": "/images/orion/notch-conversation-480-31bb68ab05.webp 480w, /images/orion/notch-conversation-520-f161f1c6d8.webp 520w",
+    "variants": [
+      {
+        "src": "/images/orion/notch-conversation-480-31bb68ab05.webp",
+        "width": 480,
+        "bytes": 45362
+      },
+      {
+        "src": "/images/orion/notch-conversation-520-f161f1c6d8.webp",
+        "width": 520,
+        "bytes": 25048
+      }
+    ],
+    "originalBytes": 35486
+  },
+  "/images/orion/notch-task-result.png": {
+    "src": "/images/orion/notch-task-result-520-83daaa22cd.webp",
+    "srcset": "/images/orion/notch-task-result-480-234fdd6eca.webp 480w, /images/orion/notch-task-result-520-83daaa22cd.webp 520w",
+    "variants": [
+      {
+        "src": "/images/orion/notch-task-result-480-234fdd6eca.webp",
+        "width": 480,
+        "bytes": 26086
+      },
+      {
+        "src": "/images/orion/notch-task-result-520-83daaa22cd.webp",
+        "width": 520,
+        "bytes": 9902
+      }
+    ],
+    "originalBytes": 18764
   }
 }

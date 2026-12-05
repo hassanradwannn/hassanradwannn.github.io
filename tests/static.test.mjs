@@ -95,7 +95,20 @@ test('Hotel uses genuine guest home as the thumbnail and leads its five-screen g
   assert.doesNotMatch(html, /class="schematic"|href="[^"]+\.(png|webp)"/);
 });
 
-const pages = ['index.html', 'work/index.html', 'work/asurt/index.html', 'work/hotel-reservation/index.html', 'work/onecode/index.html', '404.html'];
+test('ORION leads the portfolio with its own mark and current branding', () => {
+  for (const path of ['index.html', 'work/index.html']) {
+    const html = readFileSync(join(site, path), 'utf8');
+    assert.ok(html.indexOf('href="/work/orion/"') !== -1);
+    assert.ok(html.indexOf('href="/work/orion/"') < html.indexOf('href="/work/onecode/"'));
+    assert.match(html, /orion-mark-1bit\.png/);
+  }
+  const detail = readFileSync(join(site, 'work/orion/index.html'), 'utf8');
+  assert.match(detail, /Personal AI - Reimagined/);
+  assert.match(detail, /ORION Notch/);
+  assert.doesNotMatch(detail, /Coucou|library-file:/i);
+});
+
+const pages = ['index.html', 'work/index.html', 'work/asurt/index.html', 'work/hotel-reservation/index.html', 'work/onecode/index.html', 'work/orion/index.html', '404.html'];
 
 test('every page ships complete static content, canonical metadata and a local social card', () => {
   for (const page of pages) {

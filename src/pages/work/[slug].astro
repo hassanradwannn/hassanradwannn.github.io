@@ -3,6 +3,7 @@ import { getCollection, render } from 'astro:content';
 import Base from '../../layouts/Base.astro';
 import Schematic from '../../components/Schematic.astro';
 import Screenshot from '../../components/Screenshot.astro';
+import OrionCover from '../../components/OrionCover.astro';
 
 export async function getStaticPaths() {
   return (await getCollection('work', ({ data }) => data.published)).map(project => ({ params: { slug: project.id }, props: { project } }));
@@ -22,14 +23,15 @@ const galleryScreenshots = leadScreenshot ? data.screenshots?.slice(1) : data.sc
       <p class="eyebrow">CASE FILE {String(data.order).padStart(2, '0')} / {data.category}</p>
       <h1>{data.title}</h1>
       <p class="summary">{data.summary}</p>
-      <div class="actions">{data.links.map(link => <a class="button" href={link.url}>{link.label} <span aria-hidden="true">↗</span></a>)}</div>
+      {data.links.length > 0 && <div class="actions">{data.links.map(link => <a class="button" href={link.url}>{link.label} <span aria-hidden="true">↗</span></a>)}</div>}
     </header>
+    {project.id === 'orion' && <div class="case-lead-image"><OrionCover /></div>}
     {leadScreenshot && <div class="case-lead-image"><Screenshot screenshot={leadScreenshot} /></div>}
     <dl class="case-facts"><div><dt>MY ROLE</dt><dd>{data.role}</dd></div><div><dt>OWNERSHIP</dt><dd>{data.ownership}</dd></div><div><dt>PROJECT</dt><dd>{data.status}</dd></div></dl>
     <div class="case-grid">
       <aside class="case-sidebar"><nav aria-label="Case study sections"><p class="eyebrow">IN THIS FILE</p><ol>{sections.map(section => <li><a href={`#${section.slug}`}>{section.text}</a></li>)}{data.screenshots && <li><a href="#screenshots">Screenshots &amp; workflow</a></li>}</ol></nav><p style="margin-top: 24px">{data.technologies.join(' / ')}</p></aside>
       <div class="case-body">
-        {!data.screenshots && <Schematic kind={project.id} />}
+        {!data.screenshots && project.id !== 'orion' && <Schematic kind={project.id} />}
         <Content />
         {data.screenshots && <section class="capture-gallery" aria-labelledby="screenshots">
           <h2 id="screenshots">Screenshots &amp; workflow</h2>

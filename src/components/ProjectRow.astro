@@ -2,6 +2,7 @@
 import type { CollectionEntry } from 'astro:content';
 import Schematic from './Schematic.astro';
 import Screenshot from './Screenshot.astro';
+import OrionCover from './OrionCover.astro';
 interface Props { project: CollectionEntry<'work'>; }
 const { project } = Astro.props;
 const { data, id } = project;
@@ -15,5 +16,5 @@ const { data, id } = project;
     <dl class="project-meta"><dt>Role</dt><dd>{data.role}</dd><dt>Project</dt><dd>{data.status}</dd></dl>
     <a class="project-link button" href={`/work/${id}/`}>Read the case study <span aria-hidden="true">↗</span><span class="sr-only">: {data.title}</span></a>
   </div>
-  {data.screenshots?.[0] ? <Screenshot screenshot={data.screenshots[0]} compact /> : <Schematic kind={id} />}
+  {id === 'orion' ? <OrionCover /> : data.screenshots?.[0] ? <Screenshot screenshot={data.screenshots[0]} compact /> : <Schematic kind={id} />}
 </article>

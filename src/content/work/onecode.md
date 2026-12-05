@@ -8,7 +8,7 @@ ownership: "MIT-licensed fork"
 attribution: "Forked from Chat on Steroids."
 status: "Windows and Linux x64"
 technologies: ["MCP", "Skills", "Parallel agents", "Tailscale"]
-order: 1
+order: 2
 published: true
 takeaway: "Follow the task from conversation to changes."
 links:
