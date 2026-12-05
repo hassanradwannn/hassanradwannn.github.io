@@ -1,5 +1,4 @@
 ---
-// Group the published project stacks by what they do, not by project name.
 const pairs = [
   [['Desktop software', 'Java · JavaFX · FXML'], ['Data & builds', 'MySQL · Maven']],
   [['Driverless simulation', 'ASURT · CARLA · ROS 2'], ['Perception & replay', 'ZED · Velodyne LiDAR · ROS bags']],
@@ -12,35 +11,28 @@ const pairs = [
     {pairs.map((pair, index) => <ul data-current={index === 0 ? '' : undefined} hidden={index !== 0}>
       {pair.map(([label, stack], row) => <li><span>{String(index * 2 + row + 1).padStart(2, '0')} / {label}</span><span>{stack}</span></li>)}
     </ul>)}
-  </div>
-  <div class="ticker-controls" hidden>
-    <button type="button" data-next aria-label="Next expertise pair"><span aria-hidden="true">›</span></button>
+    <canvas aria-hidden="true" hidden></canvas>
   </div>
 </section>
 
 <script>
   for (const ticker of document.querySelectorAll<HTMLElement>('.expertise-ticker')) {
     const pairs = [...ticker.querySelectorAll('ul')];
-    const controls = ticker.querySelector<HTMLElement>('.ticker-controls')!;
     const viewport = ticker.querySelector<HTMLElement>('.ticker-viewport')!;
-    const next = ticker.querySelector<HTMLButtonElement>('[data-next]')!;
+    const canvas = ticker.querySelector('canvas')!;
+    const ctx = canvas.getContext('2d');
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     let current = 0;
     let hovering = false;
     let timer: number | undefined;
     let finish: (() => void) | undefined;
 
-    // Keep both panels on the same conveyor; only the fixed viewport edges pixelate.
-    const edgeMask = 'polygon(0 0,100% 0,100% 12.5%,calc(100% - 4px) 12.5%,calc(100% - 4px) 25%,100% 25%,100% 37.5%,calc(100% - 8px) 37.5%,calc(100% - 8px) 50%,100% 50%,100% 62.5%,calc(100% - 4px) 62.5%,calc(100% - 4px) 75%,100% 75%,100% 100%,0 100%,0 87.5%,4px 87.5%,4px 75%,0 75%,0 62.5%,8px 62.5%,8px 50%,0 50%,0 37.5%,4px 37.5%,4px 25%,0 25%)';
-    const options: KeyframeAnimationOptions = { duration: 560, easing: 'steps(24, end)', fill: 'both' };
-
     function schedule() {
       window.clearTimeout(timer);
-      if (!hovering && !ticker.matches(':focus-within') && !reduced.matches && !document.hidden) timer = window.setTimeout(advance, 3800);
+      if (!hovering && !reduced.matches && !document.hidden) timer = window.setTimeout(advance, 3800);
     }
 
     function advance() {
-      window.clearTimeout(timer);
       finish?.();
       const outgoing = pairs[current];
       current = (current + 1) % pairs.length;
@@ -50,52 +42,75 @@ const pairs = [
       incoming.hidden = false;
       if (reduced.matches || typeof incoming.animate !== 'function') {
         outgoing.hidden = true;
-      } else {
-        outgoing.setAttribute('data-exiting', '');
-        outgoing.setAttribute('aria-hidden', 'true');
-        viewport.style.clipPath = edgeMask;
-        const exit = outgoing.animate([{ translate: '0' }, { translate: '-100%' }], options);
-        const enter = incoming.animate([{ translate: '100%' }, { translate: '0' }], options);
-        exit.startTime = enter.startTime = document.timeline.currentTime;
-        finish = () => {
-          finish = undefined;
-          outgoing.hidden = true;
-          outgoing.removeAttribute('data-exiting');
-          outgoing.removeAttribute('aria-hidden');
-          viewport.style.removeProperty('clip-path');
-          exit.cancel();
-          enter.cancel();
-        };
-        enter.onfinish = () => finish?.();
+        schedule();
+        return;
       }
+      outgoing.setAttribute('data-exiting', '');
+      outgoing.setAttribute('aria-hidden', 'true');
+      const width = viewport.clientWidth;
+      const height = viewport.clientHeight;
+      const gap = Math.min(42, Math.round(width * .16));
+      const travel = width + gap;
+      const motion = { duration: 850, easing: 'linear', fill: 'both' } as const;
+      const exit = outgoing.animate([{ translate: '0px' }, { translate: `${-travel}px` }], motion);
+      const enter = incoming.animate([{ translate: `${travel}px` }, { translate: '0px' }], motion);
+      exit.startTime = enter.startTime = document.timeline.currentTime;
+      let frame = 0;
+      if (ctx && width && height) {
+        const dpr = Math.min(devicePixelRatio || 1, 2);
+        canvas.width = Math.ceil(width * dpr);
+        canvas.height = Math.ceil(height * dpr);
+        canvas.hidden = false;
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.fillStyle = '#000';
+        const draw = () => {
+          const progress = Math.min(1, Math.max(0, Number(exit.currentTime) / motion.duration));
+          const seam = width - travel * progress;
+          ctx.clearRect(0, 0, width, height);
+          // Squares break away from the outgoing pair and collect at the incoming one.
+          // Keep them in the moving gap so no two stacks read as one line of text.
+          for (let i = 0; i < 36; i++) {
+            const forming = i % 2 === 0;
+            const cycle = (progress * 2 + (i * 19 % 37) / 37) % 1;
+            const distance = 4 + cycle * (gap / 2 - 6);
+            const x = forming ? seam + gap - distance : seam + distance;
+            const y = (i * 17 % 37) / 37 * (height - 10) + 5 + (forming ? 1 - cycle : cycle) * (i % 3 - 1) * 7;
+            const size = i % 6 === 0 ? 7 : i % 3 === 0 ? 5 : 3;
+            ctx.fillRect(Math.round(x - size / 2), Math.round(y), size, size);
+          }
+          frame = requestAnimationFrame(draw);
+        };
+        frame = requestAnimationFrame(draw);
+      }
+      const settle = () => {
+        finish = undefined;
+        cancelAnimationFrame(frame);
+        canvas.hidden = true;
+        outgoing.hidden = true;
+        outgoing.removeAttribute('data-exiting');
+        outgoing.removeAttribute('aria-hidden');
+        exit.cancel();
+        enter.cancel();
+      };
+      finish = settle;
+      enter.onfinish = settle;
       schedule();
     }
 
-    next.addEventListener('click', advance);
-    ticker.addEventListener('pointerenter', event => { if (event.pointerType === 'mouse') { hovering = true; schedule(); } });
-    ticker.addEventListener('pointerleave', () => { hovering = false; schedule(); });
-    ticker.addEventListener('focusin', schedule);
-    ticker.addEventListener('focusout', () => queueMicrotask(schedule));
-    function syncMotion() {
-      if (reduced.matches) finish?.();
-      schedule();
-    }
-    reduced.addEventListener('change', syncMotion);
+    ticker.closest('.workstation')?.addEventListener('pointerenter', event => { if ((event as PointerEvent).pointerType === 'mouse') { hovering = true; schedule(); } });
+    ticker.closest('.workstation')?.addEventListener('pointerleave', () => { hovering = false; schedule(); });
+    reduced.addEventListener('change', () => { if (reduced.matches) finish?.(); schedule(); });
     document.addEventListener('visibilitychange', schedule);
-    controls.hidden = false;
-    syncMotion();
+    schedule();
   }
 </script>
 
 <style>
-  .ticker-viewport { display: grid; overflow: hidden; }
+  .ticker-viewport { position: relative; display: grid; overflow: hidden; }
   ul { grid-area: 1 / 1; list-style: none; padding: 0; margin: 0; min-width: 0; }
   li { border-top: 1px solid; padding: 10px 0 7px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 10px; font-size: 11px; line-height: 1.25; min-height: 37px; overflow-wrap: anywhere; }
   li span:last-child { text-align: right; }
-  .ticker-controls { position: relative; z-index: 1; display: flex; justify-content: flex-end; width: max-content; gap: 5px; margin-left: auto; }
-  [hidden] { display: none; }
   ul[hidden] { display: block; visibility: hidden; }
-  button { font: bold 15px/1 'Courier New', monospace; width: 32px; height: 27px; border: 1px solid; border-radius: 0; background: #fff; color: #000; cursor: pointer; }
-  button:hover, button:focus-visible { background: #000; color: #fff; }
-  @media (pointer: coarse) { button { width: 44px; height: 44px; } }
+  canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  canvas[hidden] { display: none; }
 </style>
