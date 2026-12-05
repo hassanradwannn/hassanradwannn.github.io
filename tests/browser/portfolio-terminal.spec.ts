@@ -1,0 +1,197 @@
+import { test, expect } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+
+async function launch(page: import('@playwright/test').Page) {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await page.getByRole('link', { name: 'Open portfolio desktop', exact: true }).click();
+  const desktop = page.getByRole('dialog', { name: 'Portfolio desktop' });
+  await expect(desktop).toHaveAttribute('data-state', 'open');
+  return desktop;
+}
+
+test('terminal lists the actual desktop project controls and opens existing workspace windows', async ({ page }) => {
+  const desktop = await launch(page);
+  const input = desktop.getByRole('textbox', { name: 'Terminal command', exact: true });
+  const output = desktop.getByRole('log', { name: 'Terminal output' });
+  await expect(input).toBeVisible();
+  await expect(desktop.locator('.terminal-copy')).toHaveCSS('background-color', 'rgb(0, 0, 0)');
+  const projects = await desktop.locator('.workstation-folders [data-open]').evaluateAll(buttons => buttons.map(button => (button as HTMLElement).dataset.open!));
+  await input.fill('ls projects/');
+  await input.press('Enter');
+  for (const id of projects) await expect(output).toContainText(id);
+  await expect(output).not.toContainText('asurt-carla');
+  await input.fill('open orion');
+  await input.press('Enter');
+  const orion = desktop.getByRole('region', { name: 'ORION', exact: true });
+  await expect(orion).toBeFocused();
+  await expect(orion).toContainText('Work that survives a reconnect');
+  await desktop.getByRole('navigation', { name: 'Open windows' }).getByRole('button', { name: 'Terminal', exact: true }).click();
+  await input.fill('open projects/onecode');
+  await input.press('Enter');
+  await expect(desktop.getByRole('region', { name: 'OneCode', exact: true })).toBeFocused();
+  await desktop.getByRole('button', { name: 'Open OneCode', exact: true }).click();
+  await expect(desktop.locator('[data-window="onecode"]')).toHaveCount(1);
+  await expect(page).toHaveURL(/\/$/);
+});
+
+test('terminal supports help, virtual navigation, profile files and clear without a host filesystem', async ({ page }) => {
+  const desktop = await launch(page);
+  const input = desktop.getByRole('textbox', { name: 'Terminal command', exact: true });
+  const output = desktop.getByRole('log', { name: 'Terminal output' });
+  const ids = await desktop.locator('.workstation-folders [data-open]').evaluateAll(buttons => buttons.map(button => (button as HTMLElement).dataset.open!));
+  const run = async (command: string, response: string | RegExp) => {
+    await input.fill(command);
+    await input.press('Enter');
+    await expect(output.locator('p').last()).toHaveText(response);
+    await expect(input).toBeFocused();
+  };
+  await run('help', /help[\s\S]*ls[\s\S]*pwd[\s\S]*cd[\s\S]*cat[\s\S]*whoami[\s\S]*open[\s\S]*clear/);
+  await run('pwd', '/home/hassan');
+  await run('ls', `interests.txt  projects/\nprojects/: ${ids.join('  ')}`);
+  await run('whoami', 'Hassan Radwan — Computer Engineering student.');
+  await run('cat interests.txt', 'Software · real-world systems · racing simulation');
+  await input.fill('cd projects/');
+  await input.press('Enter');
+  await run('pwd', '/home/hassan/projects');
+  await run('ls', ids.join('  '));
+  await run('cat ../interests.txt', 'Software · real-world systems · racing simulation');
+  await run('cd missing', 'cd: no such directory: missing');
+  await run('pwd', '/home/hassan/projects');
+  await input.fill('cd ..');
+  await input.press('Enter');
+  await run('pwd', '/home/hassan');
+  await input.fill('cd ~/projects/../projects');
+  await input.press('Enter');
+  await run('pwd', '/home/hassan/projects');
+  await input.fill('cd');
+  await input.press('Enter');
+  await run('pwd', '/home/hassan');
+  await run('cat /etc/passwd', 'cat: no such file: /etc/passwd');
+  await run('open missing', 'open: unknown project: missing');
+  await run('ls projects/ extra', 'usage: ls [directory]');
+  await run('pwd extra', 'usage: pwd');
+  await input.fill('clear');
+  await input.press('Enter');
+  await expect(output).toBeEmpty();
+  await expect(input).toBeFocused();
+});
+
+test('terminal history restores unfinished input and survives clearing and reopening', async ({ page }) => {
+  const desktop = await launch(page);
+  const input = desktop.getByRole('textbox', { name: 'Terminal command', exact: true });
+  await input.fill('whoami');
+  await input.press('Enter');
+  await input.fill('pwd');
+  await input.press('Enter');
+  await input.fill('draft command');
+  await input.press('ArrowUp');
+  await expect(input).toHaveValue('pwd');
+  await input.press('ArrowUp');
+  await input.press('ArrowUp');
+  await expect(input).toHaveValue('whoami');
+  await input.press('ArrowDown');
+  await expect(input).toHaveValue('pwd');
+  await input.press('ArrowDown');
+  await input.press('ArrowDown');
+  await expect(input).toHaveValue('draft command');
+  await input.fill('clear');
+  await input.press('Enter');
+  await input.press('ArrowUp');
+  await expect(input).toHaveValue('clear');
+  await desktop.getByRole('button', { name: 'Close Terminal window' }).click();
+  await desktop.getByRole('button', { name: 'Open terminal', exact: true }).click();
+  await input.press('ArrowUp');
+  await expect(input).toHaveValue('pwd');
+  await input.press('Enter');
+  await expect(desktop.getByRole('log', { name: 'Terminal output' }).locator('p').last()).toHaveText('/home/hassan');
+  await desktop.getByRole('button', { name: 'Close desktop' }).click();
+  await page.getByRole('link', { name: 'Open portfolio desktop', exact: true }).click();
+  await input.press('ArrowUp');
+  await expect(input).toHaveValue('pwd');
+});
+
+test('terminal treats HTML, shell syntax and non-allowlisted input as inert plain text', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', error => errors.push(error.message));
+  const desktop = await launch(page);
+  const input = desktop.getByRole('textbox', { name: 'Terminal command', exact: true });
+  const output = desktop.getByRole('log', { name: 'Terminal output' });
+  const requests: string[] = [];
+  page.on('request', request => requests.push(request.url()));
+  for (const source of ['<img src=x onerror=alert(1)>', '<script>alert(1)</script>', "fetch('https://example.invalid')", 'constructor', '__proto__', 'open __proto__', 'open constructor', 'open orion;whoami', 'ls && open orion', 'cat ../../../../etc/passwd', 'open https://example.invalid']) {
+    await input.fill(source);
+    await input.press('Enter');
+    await expect(output).toContainText(source);
+    await expect(input).toBeFocused();
+  }
+  await expect(output.locator('img, script, a, iframe')).toHaveCount(0);
+  await expect(desktop.locator('[data-window]')).toHaveCount(1);
+  await expect(page).toHaveURL(/\/$/);
+  expect(requests).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
+  test(`terminal is touch usable and accessible at ${viewport.width}x${viewport.height}`, async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ viewport, baseURL, hasTouch: true, isMobile: true });
+    const page = await context.newPage();
+    const desktop = await launch(page);
+    const input = desktop.getByRole('textbox', { name: 'Terminal command', exact: true });
+    const run = desktop.getByRole('button', { name: 'Run', exact: true });
+    const output = desktop.getByRole('log', { name: 'Terminal output' });
+    await input.tap();
+    await input.fill('help');
+    await run.tap();
+    await expect(output).toContainText('open <project>');
+    await expect(input).toBeFocused();
+    for (const control of [input, run]) {
+      const box = (await control.boundingBox())!;
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.y).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
+      expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
+    }
+    await input.fill('open projects/onecode');
+    await run.tap();
+    await expect(desktop.getByRole('region', { name: 'OneCode', exact: true })).toBeVisible();
+    await desktop.getByRole('navigation', { name: 'Open windows' }).getByRole('button', { name: 'Terminal', exact: true }).tap();
+    await expect(input).toBeVisible();
+    const axe = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+    expect(axe.violations).toEqual([]);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await context.close();
+  });
+}
+
+// Keep this suite portable so each worker can use its own static preview port.
+test('launcher integrates CLICK ME with the artwork and retains its accessible fallback', async ({ page, browser, baseURL }) => {
+  await page.goto('/');
+  const launcher = page.getByRole('link', { name: 'Open portfolio desktop', exact: true });
+  await expect(launcher).toHaveAttribute('href', '/work/');
+  await expect(launcher).toHaveText('');
+  const artwork = page.locator('.computer');
+  await expect(artwork).toBeVisible();
+  await expect(page.locator('.workstation-cursor')).toBeVisible();
+  const cue = page.getByText('CLICK ME', { exact: true });
+  const computerBox = (await artwork.boundingBox())!;
+  const cueBox = (await cue.boundingBox())!;
+  expect(Math.abs(cueBox.x + cueBox.width / 2 - (computerBox.x + computerBox.width / 2))).toBeLessThan(2);
+  expect(cueBox.y).toBeGreaterThanOrEqual(computerBox.y + computerBox.height);
+  expect(cueBox.y - computerBox.y - computerBox.height).toBeLessThan(24);
+  const area = (await launcher.boundingBox())!;
+  expect(area.width).toBeGreaterThan(250);
+  expect(area.height).toBeGreaterThan(250);
+  await launcher.click({ position: { x: 8, y: 8 } });
+  await expect(page.getByRole('dialog', { name: 'Portfolio desktop' })).toHaveAttribute('data-state', 'open');
+
+  const context = await browser.newContext({ javaScriptEnabled: false, baseURL });
+  const fallback = await context.newPage();
+  await fallback.goto('/');
+  await fallback.getByRole('link', { name: 'Open portfolio desktop', exact: true }).click();
+  await expect(fallback).toHaveURL(/\/work\/$/);
+  await expect(fallback.locator('h1')).toBeVisible();
+  await context.close();
+});

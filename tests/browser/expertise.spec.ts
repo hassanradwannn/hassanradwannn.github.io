@@ -1,184 +1,224 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
-test('actual glyph pixels stay at fixed edges while both pairs slide smoothly left', async ({ page }, testInfo) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  const start = new Date('2026-01-01T00:00:00Z');
-  await page.clock.install({ time: start });
-  await page.clock.pauseAt(start);
+type Probe = {
+  samples: { x: number; time: number; period: number }[];
+  source?: HTMLCanvasElement;
+  readbacks: number;
+  measures: number;
+  layouts: number;
+  inFrame: boolean;
+};
+declare global { interface Window { tickerProbe: Probe } }
+
+async function openTicker(page: Page, width = 390) {
+  await page.setViewportSize({ width, height: 900 });
+  await page.addInitScript(() => {
+    const probe: Probe = window.tickerProbe = { samples: [], readbacks: 0, measures: 0, layouts: 0, inFrame: false };
+    // Trace snapshots also measure nodes. Only count reads during an animation
+    // callback; this works for both inline and separately bundled site scripts.
+    const bounds = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function () {
+      if (probe.inFrame && this.closest('.expertise-ticker')) probe.layouts++;
+      return bounds.call(this);
+    };
+    const styles = window.getComputedStyle;
+    window.getComputedStyle = function (...args) {
+      if (probe.inFrame && args[0].closest('.expertise-ticker')) probe.layouts++;
+      return styles.apply(window, args);
+    };
+    const prototype = CanvasRenderingContext2D.prototype;
+    const draw = prototype.drawImage;
+    prototype.drawImage = function (this: CanvasRenderingContext2D, ...args: unknown[]) {
+      if (this.canvas.classList.contains('ticker-ink') && args.length === 9 && args[2] === 0) {
+        probe.source = args[0] as HTMLCanvasElement;
+        probe.samples.push({ x: Number(args[1]) - Number(args[5]), time: performance.now(), period: probe.source.width * 4 / 5 });
+      }
+      return Reflect.apply(draw, this, args);
+    } as typeof draw;
+    const read = prototype.getImageData;
+    prototype.getImageData = function (...args: Parameters<typeof read>) {
+      probe.readbacks++;
+      return read.apply(this, args);
+    };
+    const measure = prototype.measureText;
+    prototype.measureText = function (text) {
+      probe.measures++;
+      return measure.call(this, text);
+    };
+  });
+  await page.clock.install();
+  await page.clock.pauseAt(new Date());
   await page.goto('/');
   await page.evaluate(() => document.fonts.ready);
-  const ticker = page.locator('.expertise-ticker');
-  const viewport = ticker.locator('.ticker-viewport');
-  await expect(ticker.getByRole('button')).toHaveCount(0);
-  const active = ticker.locator('[data-current]');
-  const first = await active.innerText();
-  await page.clock.runFor(3790);
-  expect(await active.innerText()).toBe(first);
-  await page.clock.runFor(40);
-  // The mask clips the actual DOM glyphs, not free-floating canvas confetti.
-  await expect(ticker.locator('canvas')).toHaveCount(0);
-  const glyphs = ticker.locator('.ticker-glyphs');
-  await expect(glyphs).toHaveCount(1);
-  const outgoing = ticker.locator('[data-exiting]');
-  await viewport.scrollIntoViewIfNeeded();
-  const box = (await viewport.boundingBox())!;
-  const positions: number[][] = [];
-  for (const progress of [0.08, 0.26, 0.5, 0.74, 0.92]) {
-    await ticker.evaluate((el, progress) => {
-      for (const list of el.querySelectorAll('ul')) {
-        for (const animation of list.getAnimations()) {
-          animation.pause();
-          animation.currentTime = Number(animation.effect!.getTiming().duration) * progress;
-        }
-      }
-    }, progress);
-    await page.clock.runFor(20);
-    const state = await glyphs.evaluate(el => {
-      const style = getComputedStyle(el);
-      return { mask: style.maskImage, size: style.maskSize, repeat: style.maskRepeat, position: style.maskPosition };
+  await expect(page.locator('.ticker-viewport')).toHaveAttribute('data-animated', '');
+  await page.evaluate(() => {
+    const raf = window.requestAnimationFrame;
+    window.requestAnimationFrame = callback => raf.call(window, time => {
+      window.tickerProbe.inFrame = true;
+      try { callback(time); } finally { window.tickerProbe.inFrame = false; }
     });
-    expect(state.mask).toContain('image/svg+xml');
-    expect(state.size).toContain('28px 16px');
-    expect(state.repeat).toContain('repeat-y');
-    expect(state.position).toContain('100%');
-    const currentBox = (await viewport.boundingBox())!;
-    expect(currentBox).toEqual(box);
-    const offsets = await ticker.evaluate(el => {
-      const left = el.querySelector('.ticker-viewport')!.getBoundingClientRect().left;
-      return [...el.querySelectorAll('ul[data-current], ul[data-exiting]')].map(list => list.getBoundingClientRect().left - left);
-    });
-    expect(offsets[0]).toBeCloseTo(-box.width * progress, 2);
-    expect(offsets[1]).toBeCloseTo(box.width * (1 - progress), 2);
-    positions.push(offsets);
+    // A canary proves layout reads inside a real RAF are actually intercepted.
+    requestAnimationFrame(() => document.querySelector('.ticker-viewport')!.getBoundingClientRect());
+  });
+  await page.clock.runFor(48);
+  expect(await page.evaluate(() => window.tickerProbe.layouts), 'one canary layout read, none from the renderer').toBe(1);
+  await page.evaluate(() => { window.tickerProbe.layouts = 0; });
+  return page.locator('.expertise-ticker');
+}
 
-    const masked = await viewport.screenshot({ path: testInfo.outputPath(`390-edge-${progress}.png`) });
-    await glyphs.evaluate(el => { (el as HTMLElement).style.maskImage = 'none'; });
-    const normal = await viewport.screenshot();
-    await glyphs.evaluate(el => { (el as HTMLElement).style.removeProperty('mask-image'); });
-    const ink = await page.evaluate(async ({ masked, normal, width }) => {
-      const load = async (base64: string) => {
-        const image = await createImageBitmap(await (await fetch(`data:image/png;base64,${base64}`)).blob());
-        const canvas = document.createElement('canvas');
-        canvas.width = image.width;
-        canvas.height = image.height;
-        const ctx = canvas.getContext('2d')!;
-        ctx.drawImage(image, 0, 0);
-        return { data: ctx.getImageData(0, 0, image.width, image.height).data, width: image.width };
-      };
-      const a = await load(masked);
-      const b = await load(normal);
-      let left = 0, right = 0, center = 0, added = 0;
-      for (let i = 0; i < a.data.length; i += 4) {
-        const x = (i / 4 % a.width) * width / a.width;
-        if (a.data[i] < b.data[i] - 3) added++;
-        if (a.data[i] > b.data[i] + 3) {
-          if (x < 29) left++;
-          else if (x >= width - 29) right++;
-          else center++;
-        }
-      }
-      return { left, right, center, added };
-    }, { masked: masked.toString('base64'), normal: normal.toString('base64'), width: box.width });
-    expect(ink.left + ink.right, `visible glyph erosion at ${progress}`).toBeGreaterThan(2);
-    expect(ink.center, 'center text must remain untouched').toBe(0);
-    expect(ink.added, 'mask cannot add unrelated pixels outside actual glyphs').toBe(0);
-    if (progress === 0.26 || progress === 0.74) {
-      expect(ink.left, 'old letters break up at the left edge').toBeGreaterThan(0);
-      expect(ink.right, 'new letters assemble at the right edge').toBeGreaterThan(0);
-    }
+test('pixel stream moves continuously at 188 CSS px/s, including hover and full-cycle wrap', async ({ page }) => {
+  const ticker = await openTicker(page);
+  const viewport = ticker.locator('.ticker-viewport');
+  const box = await viewport.boundingBox();
+  await expect(ticker.locator('canvas[aria-hidden="true"]')).toHaveCount(1);
+  await expect(ticker.getByRole('button')).toHaveCount(0);
+  await expect(ticker.getByRole('listitem')).toHaveCount(8);
+  await ticker.locator('canvas').evaluate(el => { el.dispatchEvent(new PointerEvent('pointerenter', { pointerType: 'mouse', bubbles: true })); });
+  const before = await page.evaluate(() => ({ reads: window.tickerProbe.readbacks, measures: window.tickerProbe.measures, layouts: window.tickerProbe.layouts }));
+  await page.clock.runFor(11000);
+  const state = await page.evaluate(() => ({ samples: window.tickerProbe.samples, reads: window.tickerProbe.readbacks, measures: window.tickerProbe.measures, layouts: window.tickerProbe.layouts }));
+  expect(state.samples.length).toBeGreaterThan(300);
+  let wraps = 0;
+  for (let i = 1; i < state.samples.length; i++) {
+    const a = state.samples[i - 1], b = state.samples[i];
+    if (a.period !== b.period || b.time === a.time) continue;
+    let dx = b.x - a.x;
+    if (dx < 0) { dx += b.period; wraps++; }
+    expect(Math.abs(dx / 2 - 188 * (b.time - a.time) / 1000)).toBeLessThanOrEqual(0.51);
+    expect(dx, 'no dwell or hover pause').toBeGreaterThan(0);
   }
-  for (let i = 1; i < positions.length; i++) {
-    const exitDelta = positions[i][0] - positions[i - 1][0];
-    const enterDelta = positions[i][1] - positions[i - 1][1];
-    expect(exitDelta).toBeLessThan(0);
-    expect(enterDelta).toBeCloseTo(exitDelta, 2);
-    expect(positions[i][1] - positions[i][0], 'no travelling gap between pairs').toBeCloseTo(box.width, 1);
-  }
-  await expect(active).not.toHaveText(first);
-  await ticker.evaluate(el => { for (const list of el.querySelectorAll('ul')) for (const animation of list.getAnimations()) animation.finish(); });
-  await expect(outgoing).toHaveCount(0);
-  await expect(ticker.locator('li:visible')).toHaveCount(2);
+  expect(wraps).toBeGreaterThan(0);
+  expect(state.reads, 'raster readback is setup-only').toBe(before.reads);
+  expect(state.measures, 'no per-frame text layout').toBe(before.measures);
+  expect(state.layouts, 'no per-frame DOM layout or computed styles').toBe(before.layouts);
+  expect(await viewport.boundingBox()).toEqual(box);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('autoplay completes the full copy cycle with real continuous leftward frames', async ({ page }, testInfo) => {
-  test.setTimeout(35000);
-  await page.setViewportSize({ width: 390, height: 844 });
+test('only real edge ink scatters diagonally; both center rows remain exact raster crops', async ({ page }, testInfo) => {
+  const ticker = await openTicker(page, 1280);
+  const viewport = ticker.locator('.ticker-viewport');
+  await viewport.evaluate(el => { (el as HTMLElement).style.width = '466px'; });
+  await page.clock.runFor(32);
+  let left = 0, right = 0, up = 0, down = 0;
+  for (const advance of [0, 400, 700, 900, 1200]) {
+    await page.clock.runFor(advance);
+    const pixels = await ticker.evaluate(el => {
+      const probe = window.tickerProbe;
+      const source = probe.source!;
+      const canvas = el.querySelector('canvas')!;
+      const { width, height } = canvas;
+      const offset = probe.samples.at(-1)!.x;
+      const normal = document.createElement('canvas');
+      normal.width = width;
+      normal.height = height;
+      const context = normal.getContext('2d')!;
+      context.drawImage(source, offset, 0, width, height, 0, 0, width, height);
+      const a = canvas.getContext('2d')!.getImageData(0, 0, width, height).data;
+      const b = context.getImageData(0, 0, width, height).data;
+      const edge = 65 * 2;
+      let centerChanges = 0, left = 0, right = 0, up = 0, down = 0;
+      const rowInk = [0, 0];
+      for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+        const i = (y * width + x) * 4 + 3;
+        if (a[i]) rowInk[y < 90 ? 0 : 1]++;
+        if (x >= edge && x < width - edge) {
+          if (a[i] !== b[i]) centerChanges++;
+        } else if (a[i] > b[i]) {
+          if (x < edge) { left++; if (y % 90 < 43) up++; }
+          else { right++; if (y % 90 > 65) down++; }
+        }
+      }
+      const rule = (name: string) => {
+        const style = getComputedStyle(el.querySelector('.ticker-viewport')!, name);
+        return { top: style.top, border: style.borderTopWidth, transform: style.transform };
+      };
+      return { centerChanges, left, right, up, down, rowInk, rules: [rule('::before'), rule('::after')] };
+    });
+    expect(pixels.centerChanges, 'no confetti, erosion or shifts in the center').toBe(0);
+    expect(pixels.rowInk.every(count => count > 0), 'two real raster text rows').toBe(true);
+    expect(pixels.rules).toEqual([
+      { top: '0px', border: '1px', transform: 'none' },
+      { top: '45px', border: '1px', transform: 'none' },
+    ]);
+    left += pixels.left; right += pixels.right; up += pixels.up; down += pixels.down;
+    if (advance === 400) await viewport.screenshot({ path: testInfo.outputPath('pixel-stream-466.png') });
+  }
+  expect(left, 'left fragments leave the original glyph silhouette').toBeGreaterThan(20);
+  expect(right, 'right fragments form from outside the glyph silhouette').toBeGreaterThan(20);
+  expect(up, 'left stream visibly drifts upward').toBeGreaterThan(10);
+  expect(down, 'right stream visibly drifts downward before assembling').toBeGreaterThan(10);
+});
+
+test('resize rebuilds cached strips and reduced motion switches to still native text and back', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto('/');
-  const ticker = page.locator('.expertise-ticker');
-  await ticker.scrollIntoViewIfNeeded();
-  const current = ticker.locator('[data-current]');
-  for (const [index, label] of ['Driverless simulation', 'Local AI services', 'Voice interfaces', 'Desktop software'].entries()) {
-    await expect(current).toContainText(label, { timeout: 8000 });
-    await expect(ticker.locator('[data-exiting]')).toHaveCount(1);
-    const samples: { left: number; time: number; width: number; duration: number }[] = [];
-    for (let frame = 0; frame < 4; frame++) {
-      await page.waitForTimeout(80);
-      samples.push(await current.evaluate(el => {
-        const animation = el.getAnimations()[0];
-        return { left: el.getBoundingClientRect().left, time: Number(animation.currentTime), width: el.getBoundingClientRect().width, duration: Number(animation.effect!.getTiming().duration) };
-      }));
-      if (frame === 1) await ticker.screenshot({ path: testInfo.outputPath(`390-autoplay-${index}.png`) });
-    }
-    for (let i = 1; i < samples.length; i++) {
-      const a = samples[i - 1], b = samples[i];
-      expect(b.time).toBeGreaterThan(a.time);
-      expect(b.left).toBeLessThan(a.left);
-      expect(Math.abs((a.left - b.left) - b.width * (b.time - a.time) / b.duration)).toBeLessThan(1);
-    }
-    await expect(ticker.locator('[data-exiting]')).toHaveCount(0);
-    await expect(ticker.locator('li:visible')).toHaveCount(2);
-    await page.waitForTimeout(300);
-    await expect(current).toContainText(label);
-    await expect(ticker.locator('[data-transitioning]')).toHaveCount(0);
+  const ticker = await openTicker(page);
+  for (const width of [320, 360, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.clock.runFor(64);
+    const sizes = await ticker.evaluate(el => {
+      const canvas = el.querySelector('canvas')!;
+      return { raster: canvas.width, css: canvas.getBoundingClientRect().width, height: canvas.height, viewport: el.querySelector('.ticker-viewport')!.getBoundingClientRect().height };
+    });
+    expect(Math.abs(sizes.raster - sizes.css * 2)).toBeLessThanOrEqual(.5);
+    expect(sizes.height).toBe(180);
+    expect(sizes.viewport).toBe(90);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(ticker.locator('.ticker-viewport')).not.toHaveAttribute('data-animated');
+  await expect(ticker.locator('canvas')).toBeHidden();
+  await expect(ticker.getByRole('listitem')).toHaveCount(8);
+  const count = await page.evaluate(() => window.tickerProbe.samples.length);
+  const copy = await ticker.innerText();
+  await page.clock.runFor(8000);
+  expect(await page.evaluate(() => window.tickerProbe.samples.length)).toBe(count);
+  expect(await ticker.innerText()).toBe(copy);
+  expect(await ticker.locator('.ticker-glyphs').evaluate(el => getComputedStyle(el).clipPath)).toBe('none');
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(ticker.locator('.ticker-viewport')).toHaveAttribute('data-animated', '');
+  await page.clock.runFor(80);
+  expect(await page.evaluate(() => window.tickerProbe.samples.length)).toBeGreaterThan(count);
   expect(errors).toEqual([]);
 });
 
-test('edge strips and contiguous left motion survive resizing mid-transition', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  const start = new Date('2026-01-01T00:00:00Z');
-  await page.clock.install({ time: start });
-  await page.clock.pauseAt(start);
-  await page.goto('/');
-  await page.clock.runFor(3820);
-  const ticker = page.locator('.expertise-ticker');
-  await ticker.evaluate(el => {
-    for (const list of el.querySelectorAll('ul')) for (const animation of list.getAnimations()) {
-      animation.pause();
-      animation.currentTime = Number(animation.effect!.getTiming().duration) / 2;
-    }
-  });
-  await page.setViewportSize({ width: 360, height: 844 });
-  await page.clock.runFor(20);
-  const offsets = await ticker.evaluate(el => {
-    const viewport = el.querySelector('.ticker-viewport')!.getBoundingClientRect();
-    const outgoing = el.querySelector('[data-exiting]')!.getBoundingClientRect();
-    const incoming = el.querySelector('[data-current]')!.getBoundingClientRect();
-    return { width: viewport.width, exit: outgoing.left - viewport.left, enter: incoming.left - viewport.left };
-  });
-  expect(offsets.exit).toBeCloseTo(-offsets.width / 2, 2);
-  expect(offsets.enter).toBeCloseTo(offsets.width / 2, 2);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await expect(ticker.locator('[data-exiting]')).toHaveCount(0);
-  await expect(ticker.locator('[data-transitioning]')).toHaveCount(0);
-  await expect(ticker.locator('li:visible')).toHaveCount(2);
-  await page.clock.runFor(10000);
-  await expect(ticker.locator('[data-current]')).toContainText('Driverless simulation');
-});
-
-test('reduced motion keeps the expertise still without controls', async ({ page }) => {
+test('reduced-motion startup keeps native text still', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.clock.install();
   await page.goto('/');
+  await page.evaluate(() => document.fonts.ready);
   const ticker = page.locator('.expertise-ticker');
-  const current = ticker.locator('[data-current]');
-  const initial = await current.innerText();
-  await page.clock.runFor(8500);
-  expect(await current.innerText()).toBe(initial);
-  await expect(ticker.locator('[data-exiting]')).toHaveCount(0);
-  expect(await ticker.evaluate(el => el.getAnimations({ subtree: true }).length)).toBe(0);
+  await expect(ticker.locator('.ticker-viewport')).not.toHaveAttribute('data-animated');
+  await expect(ticker.locator('canvas')).toBeHidden();
+  const first = ticker.locator('ul').first();
+  const box = await first.boundingBox();
+  await page.clock.runFor(8000);
+  expect(await first.boundingBox()).toEqual(box);
+  await expect(first).toContainText('01 / Desktop software');
+  await expect(first.locator('li')).toHaveCount(2);
   await expect(ticker.getByRole('button')).toHaveCount(0);
+});
+
+test('canvas failure retains native static text', async ({ page }) => {
+  await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = (() => null) as typeof HTMLCanvasElement.prototype.getContext; });
+  await page.goto('/');
+  const ticker = page.locator('.expertise-ticker');
+  await expect(ticker.locator('.ticker-viewport')).not.toHaveAttribute('data-animated');
+  await expect(ticker.locator('canvas')).toBeHidden();
+  await expect(ticker.locator('ul').first()).toContainText('Java · JavaFX · FXML');
+  await expect(ticker.getByRole('listitem')).toHaveCount(8);
+});
+
+test.describe('without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+  test('two static rows and all expertise copy remain native and accessible', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 900 });
+    await page.goto('/');
+    const ticker = page.locator('.expertise-ticker');
+    await expect(ticker.locator('canvas')).toBeHidden();
+    await expect(ticker.locator('ul').first().locator('li')).toHaveCount(2);
+    await expect(ticker.locator('ul').first()).toContainText('02 / Data & builds');
+    await expect(ticker.getByRole('listitem')).toHaveCount(8);
+  });
 });

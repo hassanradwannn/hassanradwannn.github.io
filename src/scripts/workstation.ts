@@ -1,4 +1,5 @@
 import { createPixelAssembly } from './pixel-assembly';
+import { initPortfolioTerminal } from './portfolio-terminal';
 
 export function initWorkstation() {
   const desktop = document.querySelector<HTMLDialogElement>('#portfolio-desktop');
@@ -190,6 +191,7 @@ export function initWorkstation() {
     raise(id, true);
   };
   register(area.querySelector<HTMLElement>('[data-window="terminal"]')!);
+  initPortfolioTerminal(desktop, open);
   raise('terminal');
   openers.forEach((button, id) => button.addEventListener('click', () => open(id)));
   tasks.forEach((button, id) => button.addEventListener('click', () => raise(id, true)));
