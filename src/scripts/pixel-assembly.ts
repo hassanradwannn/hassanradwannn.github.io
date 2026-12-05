@@ -8,9 +8,11 @@ export function createPixelAssembly(host: HTMLElement, panel: HTMLElement, onSta
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const duration = 410;
   const tileSize = 11;
+  const fullScreen = host instanceof HTMLDialogElement;
+  const flight = .23;
   let expanded = false;
   let position = 0;
-  let previousTime = 0;
+  let previousTime: number | undefined;
   let frame: number | undefined;
   let assembly: Assembly | undefined;
   const settle = () => {
@@ -55,6 +57,17 @@ export function createPixelAssembly(host: HTMLElement, panel: HTMLElement, onSta
         });
       }
     }
+    if (fullScreen && tiles.length > 1) {
+      // Use the whole timeline: equal margins around the first flight step
+      // and last landing make the visible desktop motion symmetric in reverse.
+      let first = 1;
+      let last = 0;
+      for (const tile of tiles) {
+        first = Math.min(first, tile.start);
+        last = Math.max(last, tile.start);
+      }
+      if (last > first) for (const tile of tiles) tile.start = (tile.start - first) / (last - first) * (1 - flight);
+    }
     assembly = { canvas, context, tiles, width: bounds.width, height, offsetX: panelBounds.x - bounds.x };
     return true;
   };
@@ -64,7 +77,8 @@ export function createPixelAssembly(host: HTMLElement, panel: HTMLElement, onSta
     context.clearRect(0, 0, width, height);
     const cells: string[] = [];
     for (const tile of tiles) {
-      const progress = Math.floor(Math.min(1, Math.max(0, (position / duration - tile.start) / .23)) * 4) / 4;
+      const step = Math.min(1, Math.max(0, (position / duration - tile.start) / flight)) * 4;
+      const progress = (fullScreen ? Math.round(step) : Math.floor(step)) / 4;
       if (progress === 1) {
         cells.push(`M${tile.x} ${tile.y}h${tile.width}v${tile.height}h-${tile.width}Z`);
       } else if (progress > 0) {
@@ -77,7 +91,7 @@ export function createPixelAssembly(host: HTMLElement, panel: HTMLElement, onSta
   };
   const tick = (now: number) => {
     frame = undefined;
-    position = Math.min(duration, Math.max(0, position + (expanded ? 1 : -1) * (now - previousTime)));
+    position = Math.min(duration, Math.max(0, position + (expanded ? 1 : -1) * (now - (previousTime ?? now))));
     previousTime = now;
     if (position === (expanded ? duration : 0)) { settle(); return; }
     draw();
@@ -89,7 +103,8 @@ export function createPixelAssembly(host: HTMLElement, panel: HTMLElement, onSta
     onState(expanded, expanded ? 'opening' : 'closing');
     if (motion.matches || (!assembly && !prepare())) { settle(); return; }
     // Reverse from the last painted position, not a new unpainted frame.
-    previousTime = performance.now();
+    // Give a fresh full-screen transition the same first painted frame both ways.
+    previousTime = fullScreen && frame === undefined ? undefined : performance.now();
     draw();
     if (frame === undefined) frame = requestAnimationFrame(tick);
   };
