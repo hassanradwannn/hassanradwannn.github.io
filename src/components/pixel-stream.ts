@@ -93,11 +93,32 @@ function paint(ctx: CanvasRenderingContext2D, strip: Strip, offset: number, movi
     ctx.drawImage(strip.image, offset, 0, width, HEIGHT, 0, 0, width, HEIGHT);
     return;
   }
-  // Stop at the seam between pairs: incoming letters can reach the left
-  // effect zone before the slide ends, but must never be fragmented.
-  const outgoingEdge = Math.min(edge, strip.panel - offset % strip.panel);
-  ctx.drawImage(strip.image, offset + outgoingEdge, 0, width - outgoingEdge, HEIGHT,
-    outgoingEdge, 0, width - outgoingEdge, HEIGHT);
+  // The seam separates the outgoing pair from the next pair, even when
+  // the incoming text reaches the left edge near the end of the slide.
+  const seam = strip.panel - offset % strip.panel;
+  const outgoingEdge = Math.min(edge, seam);
+  const incomingEdge = Math.max(width - edge, seam);
+  const center = incomingEdge - outgoingEdge;
+  ctx.drawImage(strip.image, offset + outgoingEdge, 0, center, HEIGHT,
+    outgoingEdge, 0, center, HEIGHT);
+  if (incomingEdge < width) {
+    for (let x = incomingEdge; x < width;) {
+      // Anchor the tile grid to the source so the same piece travels with
+      // its letter. Its offset shrinks inward and vanishes before the hold.
+      const w = Math.min(TILE - (offset + x) % TILE, width - x);
+      const distance = Math.min(x - (width - edge), seam) / edge;
+      const power = distance * distance * (3 - 2 * distance);
+      for (let y = 0; y < HEIGHT; y += TILE) {
+        const h = Math.min(TILE, HEIGHT - y);
+        if (!hasInk(strip, offset + x, y, w, h)) continue;
+        const seed = (Math.floor((offset + x) / TILE) * 73856093 ^ (y / TILE) * 19349663) & 1023;
+        const dx = Math.round(power * SPREAD * (.25 + .75 * seed / 1023));
+        const dy = Math.round(power * SPREAD * (.2 + .55 * seed / 1023));
+        ctx.drawImage(strip.image, offset + x, y, w, h, x + dx, y + dy, w, h);
+      }
+      x += w;
+    }
+  }
   for (let x = 0; x < outgoingEdge; x += TILE) {
     const w = Math.min(TILE, outgoingEdge - x);
     const power = Math.max(0, 1 - (x + w / 2) / edge) ** 1.45;
@@ -148,8 +169,9 @@ export function mountPixelStream(ticker: HTMLElement) {
     const interval = HOLD + slide;
     const cycle = elapsed % (interval * rows.length);
     const within = cycle % interval;
-    const moving = within >= HOLD;
-    const offset = (Math.floor(cycle / interval) * strip.panel + Math.round(Math.max(0, within - HOLD) * SPEED * SCALE / 1000)) % strip.period;
+    const travel = Math.round(Math.max(0, within - HOLD) * SPEED * SCALE / 1000);
+    const moving = travel > 0 && travel < strip.panel;
+    const offset = (Math.floor(cycle / interval) * strip.panel + travel) % strip.period;
     if (offset === lastOffset && moving === wasMoving) return;
     paint(context, strip, offset, moving);
     lastOffset = offset;

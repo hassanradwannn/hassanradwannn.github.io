@@ -157,7 +157,7 @@ test('pixel stream advances at 188 CSS px/s between reading holds, including hov
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
-test('only outgoing ink scatters; incoming text stays intact even inside the left effect zone', async ({ page }, testInfo) => {
+test('incoming glyphs assemble on the right and stay intact after leaving the entry zone', async ({ page }, testInfo) => {
   const ticker = await openTicker(page, 1280);
   const viewport = ticker.locator('.ticker-viewport');
   await viewport.evaluate(el => { (el as HTMLElement).style.width = '466px'; });
@@ -165,8 +165,8 @@ test('only outgoing ink scatters; incoming text stays intact even inside the lef
   // ResizeObserver is native, not driven by the mocked RAF clock. Wait for its
   // strip rebuild before sampling the slide's deterministic reading holds.
   await expect(ticker.locator('canvas')).toHaveJSProperty('width', 932);
-  let left = 0, up = 0, incomingInEffectZone = 0;
-  for (const advance of [2110, 400, 700, 950, 190, 2700, 400]) {
+  let left = 0, up = 0, incomingInEffectZone = 0, assemblyPixels = 0;
+  for (const advance of [2110, 100, 300, 700, 950, 190, 220, 2480, 400]) {
     await page.clock.runFor(advance);
     const pixels = await ticker.evaluate(el => {
       const probe = window.tickerProbe;
@@ -183,13 +183,16 @@ test('only outgoing ink scatters; incoming text stays intact even inside the lef
       const b = context.getImageData(0, 0, width, height).data;
       const edge = 65 * 2;
       const seam = width - offset % width;
-      let intactChanges = 0, left = 0, up = 0, incomingInk = 0;
+      const entry = Math.max(width - edge, seam);
+      let intactChanges = 0, left = 0, up = 0, incomingInk = 0, assembled = 0;
       const rowInk = [0, 0];
       for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
         const i = (y * width + x) * 4 + 3;
         if (a[i]) rowInk[y < 90 ? 0 : 1]++;
         if (x >= seam && x < edge && b[i]) incomingInk++;
-        if (x >= Math.min(edge, seam)) {
+        if (x >= entry) {
+          if (a[i] !== b[i]) assembled++;
+        } else if (x >= Math.min(edge, seam)) {
           if (a[i] !== b[i]) intactChanges++;
         } else if (a[i] > b[i]) { left++; if (y % 90 < 43) up++; }
       }
@@ -197,17 +200,18 @@ test('only outgoing ink scatters; incoming text stays intact even inside the lef
         const style = getComputedStyle(el.querySelector('.ticker-viewport')!, name);
         return { top: style.top, border: style.borderTopWidth, transform: style.transform };
       };
-      return { intactChanges, left, up, incomingInk, rowInk, rules: [rule('::before'), rule('::after')] };
+      return { intactChanges, left, up, incomingInk, assembled, rowInk, rules: [rule('::before'), rule('::after')] };
     });
-    expect(pixels.intactChanges, 'only outgoing text in the left edge may change').toBe(0);
+    expect(pixels.intactChanges, 'settled incoming and non-edge text must remain unchanged').toBe(0);
     expect(pixels.rowInk.every(count => count > 0), 'two real raster text rows').toBe(true);
     expect(pixels.rules).toEqual([
       { top: '0px', border: '1px', transform: 'none' },
       { top: '45px', border: '1px', transform: 'none' },
     ]);
-    left += pixels.left; up += pixels.up; incomingInEffectZone += pixels.incomingInk;
+    left += pixels.left; up += pixels.up; incomingInEffectZone += pixels.incomingInk; assemblyPixels += pixels.assembled;
     if (advance === 400) await viewport.screenshot({ path: testInfo.outputPath('pixel-stream-466.png') });
   }
+  expect(assemblyPixels, 'arriving letter tiles are visibly displaced before settling').toBeGreaterThan(20);
   expect(left, 'left fragments leave the original glyph silhouette').toBeGreaterThan(20);
   expect(incomingInEffectZone, 'sampled incoming glyphs inside the left effect zone').toBeGreaterThan(0);
   expect(up, 'left stream visibly drifts upward').toBeGreaterThan(10);
