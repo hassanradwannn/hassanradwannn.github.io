@@ -5,6 +5,8 @@ const SPEED = 188;
 const HOLD = 2000;
 const TILE = 3 * SCALE;
 const SPREAD = 23 * SCALE;
+const CLEAN_RUNWAY = 24 * SCALE;
+const BREAKUP_RAMP = 16 * SCALE;
 
 interface Strip {
   image: HTMLCanvasElement;
@@ -85,47 +87,61 @@ function hasInk(strip: Strip, x: number, y: number, w: number, h: number) {
     - ink[(y + h) * stride + x] + ink[y * stride + x] > 0;
 }
 
+function smoothstep(value: number) {
+  const t = Math.max(0, Math.min(1, value));
+  return t * t * (3 - 2 * t);
+}
+
 function paint(ctx: CanvasRenderingContext2D, strip: Strip, offset: number, moving: boolean) {
   const width = ctx.canvas.width;
   const edge = Math.min(65 * SCALE, Math.floor(width / 3));
   ctx.clearRect(0, 0, width, HEIGHT);
-  if (!moving) {
+  if (!moving || edge === 0) {
     ctx.drawImage(strip.image, offset, 0, width, HEIGHT, 0, 0, width, HEIGHT);
     return;
   }
-  // The seam separates the outgoing pair from the next pair, even when
-  // the incoming text reaches the left edge near the end of the slide.
-  const seam = strip.panel - offset % strip.panel;
-  const outgoingEdge = Math.min(edge, seam);
-  const incomingEdge = Math.max(width - edge, seam);
+  const travel = offset % strip.panel;
+  const outgoingStart = offset - travel;
+  const incomingStart = outgoingStart + strip.panel;
+  const seam = incomingStart - offset;
+  const entryFade = smoothstep((seam - CLEAN_RUNWAY) / edge);
+  const breakupFade = smoothstep(travel / BREAKUP_RAMP);
+  // Split only at source-tile boundaries: never resample a moving slice of
+  // a tile or hand half of it to the clean crop. Panel-local grids also wrap
+  // identically through the repeated first panel, including odd panel widths.
+  const outgoingEnd = Math.min(incomingStart,
+    outgoingStart + Math.ceil((travel + Math.min(edge, seam)) / TILE) * TILE);
+  const outgoingEdge = outgoingEnd - offset;
+  const incomingEdge = entryFade === 0 ? width : Math.min(width,
+    seam + Math.ceil(Math.max(0, width - edge - seam) / TILE) * TILE);
   const center = incomingEdge - outgoingEdge;
   ctx.drawImage(strip.image, offset + outgoingEdge, 0, center, HEIGHT,
     outgoingEdge, 0, center, HEIGHT);
   if (incomingEdge < width) {
-    for (let x = incomingEdge; x < width;) {
-      // Anchor the tile grid to the source so the same piece travels with
-      // its letter. Its offset shrinks inward and vanishes before the hold.
-      const w = Math.min(TILE - (offset + x) % TILE, width - x);
-      const distance = Math.min(x - (width - edge), seam) / edge;
-      const power = distance * distance * (3 - 2 * distance);
+    for (let source = offset + incomingEdge; source < offset + width; source += TILE) {
+      const x = source - offset;
+      const w = Math.min(TILE, incomingStart + strip.panel - source);
+      // Both factors only decrease for a given source tile. The global fade
+      // reaches exact zero before the final clean runway, not at the hold.
+      const power = smoothstep((x - (width - edge)) / edge) * entryFade;
       for (let y = 0; y < HEIGHT; y += TILE) {
         const h = Math.min(TILE, HEIGHT - y);
-        if (!hasInk(strip, offset + x, y, w, h)) continue;
-        const seed = (Math.floor((offset + x) / TILE) * 73856093 ^ (y / TILE) * 19349663) & 1023;
+        if (!hasInk(strip, source, y, w, h)) continue;
+        const seed = (Math.floor((source % strip.period) / TILE) * 73856093 ^ (y / TILE) * 19349663) & 1023;
         const dx = Math.round(power * SPREAD * (.25 + .75 * seed / 1023));
         const dy = Math.round(power * SPREAD * (.2 + .55 * seed / 1023));
-        ctx.drawImage(strip.image, offset + x, y, w, h, x + dx, y + dy, w, h);
+        ctx.drawImage(strip.image, source, y, w, h, x + dx, y + dy, w, h);
       }
-      x += w;
     }
   }
-  for (let x = 0; x < outgoingEdge; x += TILE) {
-    const w = Math.min(TILE, outgoingEdge - x);
-    const power = Math.max(0, 1 - (x + w / 2) / edge) ** 1.45;
-    for (let y = 12 * SCALE; y < 86 * SCALE; y += TILE) {
+  for (let source = outgoingStart + Math.floor(travel / TILE) * TILE; source < outgoingEnd; source += TILE) {
+    const x = source - offset;
+    const w = Math.min(TILE, incomingStart - source);
+    const power = Math.max(0, 1 - (x + w / 2) / edge) ** 1.45 * breakupFade;
+    for (let y = 0; y < HEIGHT; y += TILE) {
       const h = Math.min(TILE, HEIGHT - y);
-      if (!hasInk(strip, offset + x, y, w, h)) continue;
-      const rnd = ((Math.floor((x + offset) / TILE) * 73856093 ^ Math.floor(y / TILE) * 19349663) & 1023) / 1023;
+      if (!hasInk(strip, source, y, w, h)) continue;
+      const rnd = ((Math.floor((source % strip.period) / TILE) * 73856093 ^ (y / TILE) * 19349663) & 1023) / 1023;
       if (rnd < Math.max(0, (power - .60) * .65)) continue;
       const dx = -Math.round(power * SPREAD * (.35 + .65 * rnd));
       const dy = Math.round(power * SPREAD * .75 * (rnd - 1.4));
@@ -133,7 +149,7 @@ function paint(ctx: CanvasRenderingContext2D, strip: Strip, offset: number, movi
         const square = Math.min(w, Math.max(2, Math.min(TILE - 1, Math.round(TILE * (.63 + .25 * rnd)))));
         ctx.fillRect(x + dx, y + dy, square, square);
       } else {
-        ctx.drawImage(strip.image, offset + x, y, w, h, x + dx, y + dy, w, h);
+        ctx.drawImage(strip.image, source, y, w, h, x + dx, y + dy, w, h);
       }
     }
   }

@@ -30,7 +30,7 @@ async function openTicker(page: Page, width = 390) {
     const prototype = CanvasRenderingContext2D.prototype;
     const draw = prototype.drawImage;
     prototype.drawImage = function (this: CanvasRenderingContext2D, ...args: unknown[]) {
-      if (this.canvas.classList.contains('ticker-ink') && args.length === 9 && args[2] === 0) {
+      if (this.canvas.classList.contains('ticker-ink') && args.length === 9 && args[4] === this.canvas.height) {
         probe.source = args[0] as HTMLCanvasElement;
         probe.samples.push({ x: Number(args[1]) - Number(args[5]), time: performance.now(), period: probe.source.width * 4 / 5 });
       }
@@ -165,8 +165,8 @@ test('incoming glyphs assemble on the right and stay intact after leaving the en
   // ResizeObserver is native, not driven by the mocked RAF clock. Wait for its
   // strip rebuild before sampling the slide's deterministic reading holds.
   await expect(ticker.locator('canvas')).toHaveJSProperty('width', 932);
-  let left = 0, up = 0, incomingInEffectZone = 0, assemblyPixels = 0;
-  for (const advance of [2110, 100, 300, 700, 950, 190, 220, 2480, 400]) {
+  let left = 0, up = 0, incomingInEffectZone = 0, assemblyPixels = 0, finalApproachFrames = 0;
+  for (const advance of [2110, 100, 300, 700, 1160, 16, 16, 16, 16, 16, 32, 48, 2480, 400]) {
     await page.clock.runFor(advance);
     const pixels = await ticker.evaluate(el => {
       const probe = window.tickerProbe;
@@ -200,9 +200,13 @@ test('incoming glyphs assemble on the right and stay intact after leaving the en
         const style = getComputedStyle(el.querySelector('.ticker-viewport')!, name);
         return { top: style.top, border: style.borderTopWidth, transform: style.transform };
       };
-      return { intactChanges, left, up, incomingInk, assembled, rowInk, rules: [rule('::before'), rule('::after')] };
+      return { seam, intactChanges, left, up, incomingInk, assembled, rowInk, rules: [rule('::before'), rule('::after')] };
     });
-    expect(pixels.intactChanges, 'settled incoming and non-edge text must remain unchanged').toBe(0);
+    expect(pixels.intactChanges, `settled ink must be unchanged at seam ${pixels.seam}`).toBe(0);
+    if (pixels.seam < 42) {
+      finalApproachFrames++;
+      expect(pixels.assembled, 'incoming pair must finish forming before the final approach').toBe(0);
+    }
     expect(pixels.rowInk.every(count => count > 0), 'two real raster text rows').toBe(true);
     expect(pixels.rules).toEqual([
       { top: '0px', border: '1px', transform: 'none' },
@@ -211,6 +215,7 @@ test('incoming glyphs assemble on the right and stay intact after leaving the en
     left += pixels.left; up += pixels.up; incomingInEffectZone += pixels.incomingInk; assemblyPixels += pixels.assembled;
     if (advance === 400) await viewport.screenshot({ path: testInfo.outputPath('pixel-stream-466.png') });
   }
+  expect(finalApproachFrames, 'sampled consecutive frames before the hold').toBeGreaterThanOrEqual(3);
   expect(assemblyPixels, 'arriving letter tiles are visibly displaced before settling').toBeGreaterThan(20);
   expect(left, 'left fragments leave the original glyph silhouette').toBeGreaterThan(20);
   expect(incomingInEffectZone, 'sampled incoming glyphs inside the left effect zone').toBeGreaterThan(0);
