@@ -1,5 +1,6 @@
 import { createPixelAssembly } from './pixel-assembly';
 import { initPortfolioTerminal } from './portfolio-terminal';
+import { initWorkstationGame } from './workstation-game';
 
 export function initWorkstation() {
   const desktop = document.querySelector<HTMLDialogElement>('#portfolio-desktop');
@@ -13,6 +14,9 @@ export function initWorkstation() {
   const openers = new Map([...desktop.querySelectorAll<HTMLButtonElement>('[data-open]')].map(button => [button.dataset.open!, button]));
   const compact = matchMedia('(max-width: 800px), (max-height: 600px) and (pointer: coarse)');
   let stack: string[] = [];
+  let game: ReturnType<typeof initWorkstationGame> | undefined;
+  const syncGame = () => game?.setVisible(desktop.open && desktop.dataset.state === 'open'
+    && !panel.inert && stack.at(-1) === 'game');
 
   const move = (window: HTMLElement, x: number, y: number) => {
     window.style.left = `${Math.max(0, Math.min(x, area.clientWidth - window.offsetWidth - 6))}px`;
@@ -48,6 +52,7 @@ export function initWorkstation() {
       handle.setAttribute('aria-label', compact.matches ? `Focus ${task.textContent} app: ${handle.textContent!.trim()}` : handle.dataset.moveLabel!);
       handle.setAttribute('aria-describedby', compact.matches ? 'window-app-help' : 'window-move-help');
     });
+    syncGame();
   };
   const raise = (id: string, focus = false) => {
     const window = windows.get(id);
@@ -135,7 +140,8 @@ export function initWorkstation() {
   const open = (id: string) => {
     let window = windows.get(id);
     if (!window) {
-      const template = [...desktop.querySelectorAll<HTMLTemplateElement>('template[data-project]')].find(template => template.dataset.project === id);
+      const template = [...desktop.querySelectorAll<HTMLTemplateElement>('template[data-project], template[data-app]')]
+        .find(template => (template.dataset.project || template.dataset.app) === id);
       if (!template) return;
       window = template.content.firstElementChild!.cloneNode(true) as HTMLElement;
       // Markdown/gallery IDs are local to a case study. Namespace the instantiated
@@ -161,6 +167,7 @@ export function initWorkstation() {
       }
       area.append(window);
       register(window);
+      if (id === 'game') game = initWorkstationGame(window);
     }
     window.hidden = false;
     if (id === 'terminal') openers.get(id)!.hidden = true;
@@ -224,6 +231,7 @@ export function initWorkstation() {
       desktop.close();
       launcher.focus({ preventScroll: true });
     }
+    syncGame();
   }, 'workstation-pixels');
   desktop.addEventListener('close', () => {
     // Native close can bypass the timeline; ignore queued events after a reopen.

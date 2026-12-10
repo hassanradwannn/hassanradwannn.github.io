@@ -104,7 +104,7 @@ test('terminal supports help, virtual navigation, profile files and clear withou
   };
   await run('help', /help[\s\S]*ls[\s\S]*pwd[\s\S]*cd[\s\S]*cat[\s\S]*whoami[\s\S]*open[\s\S]*clear/);
   await run('pwd', '/home/hassan');
-  await run('ls', `interests.txt  projects/\nprojects/: ${ids.join('  ')}`);
+  await run('ls', `interests.txt  projects/  game\nprojects/: ${ids.join('  ')}`);
   await run('whoami', 'Hassan Radwan — Computer Engineering student.');
   await run('cat interests.txt', 'Software · real-world systems · racing simulation');
   await input.fill('cd projects/');

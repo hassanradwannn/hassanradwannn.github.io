@@ -56,11 +56,13 @@ export function initPortfolioTerminal(desktop: HTMLElement, openProject: (id: st
   const usage = new Map([
     ['help', 'help'], ['ls', 'ls [directory]'], ['pwd', 'pwd'], ['cd', 'cd [directory]'],
     ['cat', 'cat interests.txt'], ['whoami', 'whoami'], ['open', 'open <project>'], ['clear', 'clear'],
+    ['game', 'game'], ['./game', './game'],
   ]);
   // Resolve names only against the two virtual directories below. This never
   // reads a path, executes a process, follows a URL or expands shell syntax.
   const resolve = (path: string) => {
-    const expanded = path === '~' ? home : path.startsWith('~/') ? `${home}/${path.slice(2)}` : path;
+    const expanded = path === '~' || path === 'Desktop' || path === 'Desktop/' ? home
+      : path.startsWith('~/') ? `${home}/${path.slice(2)}` : path;
     const parts: string[] = [];
     for (const part of (expanded.startsWith('/') ? expanded : `${cwd}/${expanded}`).split('/')) {
       if (part === '..') parts.pop();
@@ -98,16 +100,16 @@ export function initPortfolioTerminal(desktop: HTMLElement, openProject: (id: st
     const [command, ...args] = source.split(/\s+/);
     if (!usage.has(command)) print(`command not found: ${source}`);
     else if (args.length > 1 || (['cat', 'open'].includes(command) && !args.length)
-      || (['help', 'pwd', 'whoami', 'clear'].includes(command) && args.length)) {
+      || (['help', 'pwd', 'whoami', 'clear', 'game', './game'].includes(command) && args.length)) {
       print(`usage: ${usage.get(command)}`);
     } else {
       switch (command) {
         case 'help':
-          print('help — show commands\nls [directory] — list projects or home\npwd — show directory\ncd [directory] — home (~) or projects/\ncat interests.txt — read interests\nwhoami — about me\nopen <project> — open its workspace window\nclear — clear output\nUse Up/Down for command history.');
+          print('help — show commands\nls [directory] — list Desktop or projects\npwd — show directory\ncd [directory] — Desktop (~) or projects/\ncat interests.txt — read interests\nwhoami — about me\nopen <project> — open its workspace window\nclear — clear output\nUse Up/Down for command history.');
           break;
         case 'ls': {
           const path = resolve(args[0] || '.');
-          if (path === home) print(`interests.txt  projects/\nprojects/: ${projects.join('  ')}`);
+          if (path === home) print(`interests.txt  projects/${cwd === home ? '  game' : ''}\nprojects/: ${projects.join('  ')}`);
           else if (path === `${home}/projects`) print(projects.join('  '));
           else print(`ls: no such directory: ${args[0]}`);
           break;
@@ -125,7 +127,21 @@ export function initPortfolioTerminal(desktop: HTMLElement, openProject: (id: st
             : `cat: no such file: ${args[0]}`);
           break;
         case 'whoami': print('Hassan Radwan — Computer Engineering student.'); break;
+        case 'game':
+        case './game':
+          if (cwd === home) {
+            print('Opening game in the workspace.');
+            openProject('game');
+            return;
+          }
+          print(`command not found: ${command}`);
+          break;
         case 'open': {
+          if (args[0] === 'game' && cwd === home) {
+            print('Opening game in the workspace.');
+            openProject('game');
+            return;
+          }
           const id = projects.find(id => args[0] === id || resolve(args[0]) === `${home}/projects/${id}`);
           if (id) {
             print(`Opening ${id} in the workspace.`);
